@@ -1,0 +1,281 @@
+/* =============================================
+   GLOBAL FONT
+   ============================================= */
+@font-face {
+    font-family: 'Cairo';
+    src: url('/fonts/Cairo-VariableFont_slnt,wght.ttf') format('truetype');
+    font-weight: 100 900;
+    font-style: normal;
+}
+
+*, body {
+    font-family: 'Cairo', 'Segoe UI', sans-serif !important;
+}
+
+/* =============================================
+   UTILITY CLASSES
+   ============================================= */
+.fw-bold { font-weight: 700 !important; }
+.fw-semibold { font-weight: 600 !important; }
+
+/* =============================================
+   PAGE LAYOUT
+   ============================================= */
+.page-header-row {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 20px;
+}
+
+.add-btn {
+    border-radius: 10px !important;
+    padding: 8px 20px !important;
+    font-weight: 600 !important;
+    background: linear-gradient(135deg, #6366f1, #8b5cf6) !important;
+    box-shadow: 0 4px 16px rgba(99,102,241,0.35) !important;
+    transition: all 0.2s ease !important;
+}
+
+.add-btn:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 8px 24px rgba(99,102,241,0.45) !important;
+}
+
+/* =============================================
+   DATA PANEL
+   ============================================= */
+.data-panel {
+    border-radius: 16px !important;
+    overflow: hidden;
+    border: 1px solid rgba(255,255,255,0.05) !important;
+}
+
+.toolbar-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 16px 20px;
+    border-bottom: 1px solid rgba(255,255,255,0.05);
+}
+
+/* =============================================
+   MODERN TABLE
+   ============================================= */
+.modern-table .mud-table-head .mud-table-cell {
+    font-size: 0.78rem !important;
+    font-weight: 700 !important;
+    letter-spacing: 0.5px !important;
+    text-transform: uppercase !important;
+    color: var(--mud-palette-text-secondary) !important;
+    border-bottom: 1px solid rgba(255,255,255,0.07) !important;
+    padding: 12px 16px !important;
+}
+
+.modern-table .mud-table-body .mud-table-row {
+    transition: background 0.15s ease !important;
+}
+
+.modern-table .mud-table-body .mud-table-row:hover {
+    background: rgba(99,102,241,0.05) !important;
+}
+
+.modern-table .mud-table-body .mud-table-cell {
+    padding: 12px 16px !important;
+    border-bottom: 1px solid rgba(255,255,255,0.04) !important;
+}
+
+/* =============================================
+   STATUS BADGES
+   ============================================= */
+.status-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 20px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    font-family: 'Cairo', sans-serif;
+}
+
+.status-active {
+    background: rgba(52,211,153,0.12);
+    color: #34d399;
+    border: 1px solid rgba(52,211,153,0.2);
+}
+
+.status-active .status-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: #34d399;
+    box-shadow: 0 0 6px rgba(52,211,153,0.6);
+    animation: pulse-green 2s infinite;
+}
+
+.status-inactive {
+    background: rgba(248,113,113,0.1);
+    color: #f87171;
+    border: 1px solid rgba(248,113,113,0.2);
+}
+
+.status-inactive .status-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: #f87171;
+}
+
+.status-warning {
+    background: rgba(251,191,36,0.1);
+    color: #fbbf24;
+    border: 1px solid rgba(251,191,36,0.2);
+}
+
+.status-warning .status-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: #fbbf24;
+}
+
+@keyframes pulse-green {
+    0%, 100% { box-shadow: 0 0 4px rgba(52,211,153,0.4); }
+    50% { box-shadow: 0 0 10px rgba(52,211,153,0.8); }
+}
+
+/* =============================================
+   ROW ACTIONS
+   ============================================= */
+.row-actions {
+    display: flex;
+    gap: 4px;
+    justify-content: center;
+}
+
+.action-icon-btn {
+    width: 30px !important;
+    height: 30px !important;
+    border-radius: 8px !important;
+    opacity: 0.85;
+}
+
+.action-icon-btn:hover {
+    opacity: 1;
+    transform: scale(1.1);
+}
+
+/* =============================================
+   EMPTY STATE
+   ============================================= */
+.empty-table-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 60px 20px;
+    opacity: 0.5;
+}
+
+/* =============================================
+   SEARCH FIELD
+   ============================================= */
+.search-field .mud-input-outlined .mud-input-outlined-border {
+    border-radius: 10px !important;
+}
+
+/* =============================================
+   DIALOG STYLES
+   ============================================= */
+.mud-dialog {
+    border-radius: 16px !important;
+    overflow: hidden;
+    border: 1px solid rgba(255,255,255,0.08);
+}
+
+.mud-dialog-title {
+    font-weight: 700 !important;
+    font-size: 1.1rem !important;
+    border-bottom: 1px solid rgba(255,255,255,0.06) !important;
+}
+
+.mud-dialog-actions {
+    border-top: 1px solid rgba(255,255,255,0.06) !important;
+    padding: 12px 16px !important;
+    gap: 8px !important;
+}
+
+/* =============================================
+   NAV MENU
+   ============================================= */
+.mud-nav-link {
+    border-radius: 10px !important;
+    margin-bottom: 2px !important;
+    font-size: 0.88rem !important;
+}
+
+.mud-nav-link.active {
+    font-weight: 600 !important;
+}
+
+/* =============================================
+   APPBAR ENHANCEMENTS
+   ============================================= */
+.mud-appbar {
+    backdrop-filter: blur(20px) saturate(180%) !important;
+}
+
+/* =============================================
+   MUD CHIP TWEAKS
+   ============================================= */
+.mud-chip {
+    font-family: 'Cairo', sans-serif !important;
+    font-weight: 600 !important;
+}
+
+/* =============================================
+   REPORT TABS
+   ============================================= */
+.report-filter-card {
+    border-radius: 14px;
+    border: 1px solid rgba(255,255,255,0.07);
+    padding: 20px;
+    margin-bottom: 20px;
+}
+
+.report-summary-card {
+    border-radius: 14px;
+    border: 1px solid rgba(255,255,255,0.07);
+    padding: 20px;
+    text-align: center;
+    transition: transform 0.2s ease;
+}
+
+.report-summary-card:hover {
+    transform: translateY(-2px);
+}
+
+/* =============================================
+   SCROLLBAR
+   ============================================= */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(129,140,248,0.3); border-radius: 10px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(129,140,248,0.5); }
+
+/* =============================================
+   ANIMATIONS
+   ============================================= */
+@keyframes fadeInPage {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+.mud-main-content > * {
+    animation: fadeInPage 0.25s ease;
+}
+
+/* =============================================
+   RTL TWEAKS
+   ============================================= */
+[dir="rtl"] .mud-table-sort-label {
+    flex-direction: row-reverse;
+}

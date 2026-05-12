@@ -1,0 +1,290 @@
+@using Warehouse.Application.UseCases.Item
+@using Warehouse.Application.UseCases.ItemCategory
+@using Warehouse.Application.UseCases.Unit
+@inject CreateItemUseCase createItemUseCase
+@inject UpdateItemUseCase updateItemUseCase
+@inject GetAllItemCategoriesUseCase getAllItemCategoriesUseCase
+@inject GetAllUnitsUseCase getAllUnitsUseCase
+@inject ISnackbar Snackbar
+
+<MudDialog MaxWidth="MaxWidth.Large" FullWidth="true">
+    <TitleContent>
+        <MudText Typo="Typo.h6">
+            @(IsEditMode ? "تعديل الصنف" : "إضافة صنف جديد")
+        </MudText>
+    </TitleContent>
+
+    <DialogContent>
+        @if (isLoadingDialog)
+        {
+            <MudStack AlignItems="AlignItems.Center" Justify="Justify.Center" Style="min-height: 300px;">
+                <MudProgressCircular Indeterminate="true" Color="Color.Primary" />
+                <MudText>جاري تحميل البيانات...</MudText>
+            </MudStack>
+        }
+        else
+        {
+            <MudForm @ref="form" @bind-IsValid="@success">
+                <MudGrid Spacing="2">
+
+                    <!-- كود الصنف -->
+                    <MudItem xs="12" sm="6">
+                        <MudTextField @bind-Value="model.Code"
+                                      Label="كود الصنف *"
+                                      Required="true"
+                                      Placeholder="مثال: ITEM-001"
+                                      Clearable="true"
+                                      MaxLength="50"
+                                      Counter="50" />
+                    </MudItem>
+
+                    <!-- اسم الصنف -->
+                    <MudItem xs="12" sm="6">
+                        <MudTextField @bind-Value="model.Name"
+                                      Label="اسم الصنف *"
+                                      Required="true"
+                                      Placeholder="أدخل اسم الصنف"
+                                      Clearable="true" />
+                    </MudItem>
+
+                    <!-- التصنيف -->
+                    <MudItem xs="12" sm="6">
+                        <MudSelect T="int" @bind-Value="model.CategoryId"
+                                   Label="التصنيف *"
+                                   Required="true"
+                                   Clearable="true">
+                            @foreach (var category in categories)
+                            {
+                                <MudSelectItem T="int" Value="@category.Id">@category.Name</MudSelectItem>
+                            }
+                        </MudSelect>
+                    </MudItem>
+
+                    <!-- الوحدة -->
+                    <MudItem xs="12" sm="6">
+                        <MudSelect T="int" @bind-Value="model.UnitId"
+                                   Label="الوحدة *"
+                                   Required="true"
+                                   Clearable="true">
+                            @foreach (var unit in units)
+                            {
+                                <MudSelectItem T="int" Value="@unit.Id">@unit.Name (@unit.Code)</MudSelectItem>
+                            }
+                        </MudSelect>
+                    </MudItem>
+
+                    <!-- الباركود -->
+                    <MudItem xs="12" sm="6">
+                        <MudTextField @bind-Value="model.Barcode"
+                                      Label="الباركود"
+                                      Placeholder="12345678901"
+                                      Clearable="true"
+                                      MaxLength="50"
+                                      Counter="50" />
+                    </MudItem>
+
+                    <!-- الحد الأدنى -->
+                    <MudItem xs="12" sm="6">
+                        <MudNumericField @bind-Value="model.MinQuantity"
+                                         Label="الحد الأدنى للمخزون *"
+                                         Required="true"
+                                         Min="0"
+                                         Clearable="true" />
+                    </MudItem>
+
+                    <!-- الحد الأقصى -->
+                    <MudItem xs="12" sm="6">
+                        <MudNumericField @bind-Value="model.MaxQuantity"
+                                         Label="الحد الأقصى للمخزون"
+                                         Min="0"
+                                         Clearable="true" />
+                    </MudItem>
+
+                    <!-- متسلسل -->
+                    <MudItem xs="12" sm="6">
+                        <MudCheckBox T="bool" @bind-Value="model.IsSerialized"
+                                     Label="يحتوي على رقم تسلسلي"
+                                     Color="Color.Primary" />
+                    </MudItem>
+
+                    <!-- نشط -->
+                    <MudItem xs="12" sm="6">
+                        <MudCheckBox T="bool" @bind-Value="model.IsActive"
+                                     Label="نشط"
+                                     Color="Color.Primary" />
+                    </MudItem>
+
+                    <!-- ملاحظات -->
+                    <MudItem xs="12">
+                        <MudTextField @bind-Value="model.Notes"
+                                      Label="ملاحظات"
+                                      Lines="3"
+                                      Placeholder="أدخل أي ملاحظات إضافية" />
+                    </MudItem>
+
+                </MudGrid>
+            </MudForm>
+        }
+    </DialogContent>
+
+    <DialogActions>
+        <MudButton OnClick="Cancel" Disabled="@isSubmitting">إلغاء</MudButton>
+
+        <MudButton Variant="Variant.Filled"
+                   Color="Color.Primary"
+                   Disabled="@(isLoadingDialog || isSubmitting || !success)"
+                   OnClick="Save">
+
+            @if (isSubmitting)
+            {
+                <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
+                <span>جاري الحفظ...</span>
+            }
+            else
+            {
+                @(IsEditMode ? "حفظ التعديلات" : "إضافة")
+            }
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance? MudDialog { get; set; }
+
+    [Parameter] public bool IsEditMode { get; set; }
+    [Parameter] public ItemDto? Item { get; set; }
+
+    private ItemDto model = new();
+    private List<ItemCategoryDto> categories = new();
+    private List<UnitDto> units = new();
+    private MudForm? form;
+    private bool success;
+    private bool isLoadingDialog = true;
+    private bool isSubmitting = false;
+
+    private int? _lastLoadedItemId = null;
+    private bool _isLoadingInProgress = false;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_lastLoadedItemId == Item?.Id && (categories?.Count > 0 || units?.Count > 0))
+        {
+            _isLoadingInProgress = false;
+            isLoadingDialog = false;
+            await InvokeAsync(StateHasChanged);
+            return;
+        }
+
+        if (_isLoadingInProgress)
+            return;
+
+        _isLoadingInProgress = true;
+        isLoadingDialog = true;
+
+        try
+        {
+            var categoriesResult = await getAllItemCategoriesUseCase.ExecuteAsync();
+            var unitsResult = await getAllUnitsUseCase.ExecuteAsync();
+
+            categories = categoriesResult?.ToList() ?? new List<ItemCategoryDto>();
+            units = unitsResult?.ToList() ?? new List<UnitDto>();
+
+            if (IsEditMode && Item != null && Item.Id > 0)
+            {
+                model = Item;
+            }
+            else
+            {
+                model = new ItemDto
+                {
+                    IsActive = true,
+                    IsSerialized = false
+                };
+            }
+
+            _lastLoadedItemId = Item?.Id;
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"حدث خطأ أثناء تحميل البيانات: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            isLoadingDialog = false;
+            _isLoadingInProgress = false;
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (isLoadingDialog && (categories?.Count > 0 || units?.Count > 0))
+        {
+            isLoadingDialog = false;
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    private void Cancel() => MudDialog?.Cancel();
+
+    private async Task Save()
+    {
+        await form!.Validate();
+        if (!success) return;
+
+        isSubmitting = true;
+
+        try
+        {
+            if (IsEditMode)
+            {
+                var request = new UpdateItemRequest
+                {
+                    Id=model.Id,
+                    Code = model.Code,
+                    Name = model.Name,
+                    CategoryId = model.CategoryId,
+                    UnitId = model.UnitId,
+                    Barcode = model.Barcode,
+                    MinQuantity = model.MinQuantity,
+                    MaxQuantity = model.MaxQuantity,
+                    IsSerialized = model.IsSerialized,
+                    IsActive = model.IsActive,
+                    Notes = model.Notes
+                };
+
+                await updateItemUseCase.ExecuteAsync(model.Id, request);
+                Snackbar.Add("تم تعديل الصنف بنجاح", Severity.Success);
+            }
+            else
+            {
+                var request = new CreateItemRequest
+                {
+                    Code = model.Code,
+                    Name = model.Name,
+                    CategoryId = model.CategoryId,
+                    UnitId = model.UnitId,
+                    Barcode = model.Barcode,
+                    MinQuantity = model.MinQuantity,
+                    MaxQuantity = model.MaxQuantity,
+                    IsSerialized = model.IsSerialized,
+                    IsActive = model.IsActive,
+                    Notes = model.Notes
+                };
+
+                await createItemUseCase.ExecuteAsync(request);
+                Snackbar.Add("تمت إضافة الصنف بنجاح", Severity.Success);
+            }
+
+            MudDialog?.Close(DialogResult.Ok(true));
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"حدث خطأ أثناء الحفظ: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            isSubmitting = false;
+        }
+    }
+}

@@ -1,0 +1,185 @@
+@inherits LayoutComponentBase
+
+<MudThemeProvider IsDarkMode="true" Theme="@_authTheme" />
+<MudPopoverProvider />
+<MudDialogProvider />
+<MudSnackbarProvider />
+
+<div class="auth-wrapper">
+    <div class="auth-bg-gradient"></div>
+    <div class="auth-bg-dots"></div>
+    <div class="auth-orb auth-orb-1"></div>
+    <div class="auth-orb auth-orb-2"></div>
+    <div class="auth-orb auth-orb-3"></div>
+
+    <div class="auth-container">
+        <div class="auth-brand">
+            <div class="auth-logo">
+                <MudIcon Icon="@Icons.Material.Filled.Warehouse" Style="color:white; font-size:30px;" />
+            </div>
+            <div>
+                <div class="auth-title">نظام إدارة المخازن</div>
+                <div class="auth-subtitle">Warehouse Management System</div>
+            </div>
+        </div>
+
+        <div class="auth-divider"></div>
+
+        @Body
+
+        <div class="auth-footer-badges">
+            @foreach (var (icon, label) in new[] {
+                (Icons.Material.Filled.Security, "اتصال آمن"),
+                (Icons.Material.Filled.Lock, "مشفّر SSL"),
+                (Icons.Material.Filled.Shield, "حماية متقدمة")
+            })
+            {
+                <div class="auth-badge">
+                    <MudIcon Icon="@icon" Size="Size.Small" Style="color:#818cf8; font-size:14px;" />
+                    <span>@label</span>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+<style>
+    .auth-wrapper {
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 2rem;
+        position: relative;
+        overflow: hidden;
+        background: #0a0a18;
+        font-family: 'Cairo', sans-serif;
+    }
+
+    .auth-bg-gradient {
+        position: absolute;
+        inset: 0;
+        background: radial-gradient(ellipse at 70% 20%, rgba(99,102,241,0.15) 0%, transparent 60%),
+                    radial-gradient(ellipse at 20% 80%, rgba(139,92,246,0.12) 0%, transparent 55%);
+        pointer-events: none;
+    }
+
+    .auth-bg-dots {
+        position: absolute;
+        inset: 0;
+        background-image: radial-gradient(circle, rgba(255,255,255,0.04) 1px, transparent 1px);
+        background-size: 30px 30px;
+        pointer-events: none;
+    }
+
+    .auth-orb {
+        position: absolute;
+        border-radius: 50%;
+        filter: blur(60px);
+        pointer-events: none;
+        animation: float 8s ease-in-out infinite;
+    }
+
+    .auth-orb-1 {
+        width: 400px; height: 400px;
+        background: rgba(99,102,241,0.12);
+        top: -100px; right: -100px;
+    }
+
+    .auth-orb-2 {
+        width: 300px; height: 300px;
+        background: rgba(139,92,246,0.1);
+        bottom: -80px; left: -80px;
+        animation-delay: -3s;
+    }
+
+    .auth-orb-3 {
+        width: 200px; height: 200px;
+        background: rgba(99,102,241,0.08);
+        top: 50%; left: 60%;
+        animation-delay: -5s;
+    }
+
+    @@keyframes float {
+        0%, 100% { transform: translateY(0px); }
+        50% { transform: translateY(-20px); }
+    }
+
+    .auth-container {
+        position: relative;
+        z-index: 2;
+        width: 100%;
+        max-width: 420px;
+    }
+
+    .auth-brand {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        margin-bottom: 24px;
+        justify-content: center;
+    }
+
+    .auth-logo {
+        width: 56px; height: 56px;
+        border-radius: 16px;
+        background: linear-gradient(135deg, #6366f1, #8b5cf6);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow: 0 8px 24px rgba(99,102,241,0.4);
+        flex-shrink: 0;
+    }
+
+    .auth-title {
+        font-size: 1.15rem;
+        font-weight: 600;
+        color: #e2e8f0;
+        line-height: 1.3;
+    }
+
+    .auth-subtitle {
+        font-size: 0.78rem;
+        color: #64748b;
+        margin-top: 2px;
+    }
+
+    .auth-divider {
+        height: 1px;
+        background: rgba(255,255,255,0.07);
+        margin-bottom: 20px;
+    }
+
+    .auth-footer-badges {
+        display: flex;
+        justify-content: center;
+        gap: 20px;
+        margin-top: 20px;
+        flex-wrap: wrap;
+    }
+
+    .auth-badge {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        font-size: 11px;
+        color: #64748b;
+        font-family: 'Cairo', sans-serif;
+    }
+</style>
+
+@code {
+    private MudTheme _authTheme = new MudTheme()
+    {
+        PaletteDark = new PaletteDark
+        {
+            Primary = "#818cf8",
+            Surface = "#1a1a2e",
+            Background = "#0a0a18",
+        },
+        Typography = new Typography()
+        {
+            Default = new DefaultTypography() { FontFamily = new[] { "Cairo", "sans-serif" } }
+        }
+    };
+}

@@ -1,0 +1,399 @@
+﻿@using Warehouse.Application.UseCases.StockMovement
+@inject IStockMovementService StockMovementService
+@inject IWarehouseService WarehouseService
+@inject IStockMovementTypeService StockMovementTypeService
+@inject IItemService ItemService
+@inject ISnackbar Snackbar
+@inject IDialogService DialogService
+@inject UpdateStockMovementUseCase updateStockMovementUseCase
+@inject CreateStockMovementUseCase createStockMovementUseCase
+@inject GetAllWarehousesUseCase getAllWarehousesUseCase
+@inject GetAllStockMovementTypesUseCase getAllStockMovementTypesUseCase
+@inject GetAllItemsUseCase getAllItemsUseCase
+
+<MudDialog >
+    <TitleContent>
+        <MudText Typo="Typo.h6">
+            @(IsEditMode ? "تعديل الحركة" : "إضافة حركة جديدة")
+        </MudText>
+    </TitleContent>
+
+    <DialogContent>
+        @if (isLoadingDialog)
+        {
+            <MudStack AlignItems="AlignItems.Center" Justify="Justify.Center" Style="min-height: 300px;">
+                <MudProgressCircular Indeterminate="true" Color="Color.Primary" />
+                <MudText>جاري تحميل البيانات...</MudText>
+            </MudStack>
+        }
+        else
+        {
+            <MudForm @ref="form" @bind-IsValid="@success">
+                <MudGrid Spacing="2">
+                    <!-- نوع الحركة -->
+                    <MudItem xs="12" sm="6">
+                        <MudSelect T="int" @bind-Value="model.MovementTypeId"
+                                   Label="نوع الحركة *"
+                                   Required="true"
+                                   Clearable="true">
+                            @foreach (var type in movementTypes)
+                            {
+                                <MudSelectItem T="int" Value="@type.Id">@type.Name</MudSelectItem>
+                            }
+                        </MudSelect>
+                    </MudItem>
+
+                    <!-- تاريخ الحركة -->
+                    <MudItem xs="12" sm="6">
+                        <MudDatePicker Label="تاريخ الحركة *"
+                                       @bind-Value="movementDate"
+                                       Required="true" />
+                    </MudItem>
+
+                    <!-- رقم الحركة (يدوي أو توليد تلقائي) -->
+                    <MudItem xs="12" sm="6">
+                        <MudStack Row AlignItems="AlignItems.Center" Spacing="1">
+                            <MudTextField @bind-Value="model.MovementNo"
+                                          Label="رقم الحركة"
+                                          Placeholder="ادخل رقم الحركة أو اضغط توليد"
+                                          Clearable="true"
+                                          Class="flex-grow-1" />
+                            <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="GenerateNumberAsync" Disabled="@(_isLoadingInProgress || isSubmitting)" Size="Size.Small">
+                                توليد
+                            </MudButton>
+                        </MudStack>
+                    </MudItem>
+
+                    <!-- ?? ?????? -->
+                    <MudItem xs="12" sm="6">
+                        <MudSelect T="int?" @bind-Value="model.FromWarehouseId"
+                                   Label="من المخزن"
+                                   Clearable="true">
+                            @foreach (var warehouse in warehouses)
+                            {
+                                <MudSelectItem T="int?" Value="@((int?)warehouse.Id)">@warehouse.Name</MudSelectItem>
+                            }
+                        </MudSelect>
+                    </MudItem>
+
+                    <!-- ??? ?????? -->
+                    <MudItem xs="12" sm="6">
+                        <MudSelect T="int?" @bind-Value="model.ToWarehouseId"
+                                   Label="إلى المخزن"
+                                   Clearable="true">
+                            @foreach (var warehouse in warehouses)
+                            {
+                                <MudSelectItem T="int?" Value="@((int?)warehouse.Id)">@warehouse.Name</MudSelectItem>
+                            }
+                        </MudSelect>
+                    </MudItem>
+
+                    <!-- رقم المرجع -->
+                    <MudItem xs="12" sm="6">
+                        <MudTextField Label="رقم المرجع"
+                                      @bind-Value="model.ReferenceNo"
+                                      Clearable="true" />
+                    </MudItem>
+
+                    <!-- الملاحظات -->
+                    <MudItem xs="12" sm="6">
+                        <MudTextField Label="الملاحظات"
+                                      @bind-Value="model.Notes"
+                                      Lines="2" />
+                    </MudItem>
+
+                
+                    <MudItem xs="12">
+                        <MudText Typo="Typo.h6" GutterBottom="true">بنود الحركة</MudText>
+                        
+                        @if (model.Lines.Count > 0)
+                        {
+                            <MudTable Items="@model.Lines" Hover="true" Dense="true" Class="mt-2">
+                                <HeaderContent>
+                                    <MudTh>الصنف</MudTh>
+                                    <MudTh>الكمية</MudTh>
+                                    <MudTh>تكلفة الوحدة</MudTh>
+                                    <MudTh>ملاحظات</MudTh>
+                                    <MudTh Style="text-align: center;">حذف</MudTh>
+                                </HeaderContent>
+                                <RowTemplate>
+                                    <MudTd DataLabel="الصنف">
+                                        <MudSelect T="int" @bind-Value="context.ItemId" 
+                                                   Label="الصنف"
+                                                   Dense="true"
+                                                   Clearable="true">
+                                            @foreach (var item in items)
+                                            {
+                                                <MudSelectItem T="int" Value="@item.Id">@item.Name (@item.Code)</MudSelectItem>
+                                            }
+                                        </MudSelect>
+                                    </MudTd>
+                                    <MudTd DataLabel="الكمية">
+                                        <MudNumericField @bind-Value="context.Quantity" Min="0" Dense="true" />
+                                    </MudTd>
+                                    <MudTd DataLabel="تكلفة الوحدة">
+                                        <MudNumericField @bind-Value="context.UnitCost" Min="0" Dense="true" />
+                                    </MudTd>
+                                    <MudTd DataLabel="ملاحظات">
+                                        <MudTextField @bind-Value="context.Notes" Dense="true" />
+                                    </MudTd>
+                                    <MudTd DataLabel="حذف" Style="text-align: center;">
+                                        <MudIconButton Icon="@Icons.Material.Filled.Delete"
+                                                       Color="Color.Error"
+                                                       Size="Size.Small"
+                                                       OnClick="() => RemoveLineAsync(context)" />
+                                    </MudTd>
+                                </RowTemplate>
+                            </MudTable>
+                        }
+                        else
+                        {
+                            <MudAlert Severity="Severity.Info">لا توجد بنود حتى الآن</MudAlert>
+                        }
+
+                        <MudButton Variant="Variant.Outlined" Color="Color.Primary" 
+                                   OnClick="AddLineAsync" Class="mt-3">
+                            <MudIcon Icon="@Icons.Material.Filled.Add" Class="mr-2" />
+                            إضافة صنف
+                        </MudButton>
+                    </MudItem>
+                </MudGrid>
+            </MudForm>
+        }
+    </DialogContent>
+
+    <DialogActions>
+        <MudButton OnClick="Cancel" Disabled="@isSubmitting">إلغاء</MudButton>
+        <MudButton Variant="Variant.Filled"
+                   Color="Color.Primary"
+                   Disabled="@(isLoadingDialog || isSubmitting || !success || model.Lines.Count == 0)"
+                   OnClick="Save">
+            @if (isSubmitting)
+            {
+                <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
+                <span>جاري الحفظ...</span>
+            }
+            else
+            {
+                @(IsEditMode ? "تحديث" : "حفظ")
+            }
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance? MudDialog { get; set; }
+
+    [Parameter] public bool IsEditMode { get; set; }
+    [Parameter] public StockMovementDto? StockMovement { get; set; }
+
+    private StockMovementDto model = new();
+    private List<WarehouseDto> warehouses = new();
+    private List<StockMovementTypeDto> movementTypes = new();
+    private List<ItemDto> items = new();
+    private MudForm? form;
+    private bool success;
+    private bool isLoadingDialog = true;
+    private bool isSubmitting = false;
+    private DateTime? movementDate;
+
+    // Prevent duplicate/overlapping loads
+    private long? _lastLoadedStockMovementId = null;
+    private bool _isLoadingInProgress = false;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        Console.WriteLine($"[StockMovementDialog] OnParametersSetAsync start. StockMovementId={StockMovement?.Id}, lastLoaded={_lastLoadedStockMovementId}, isLoading={isLoadingDialog}");
+
+        // If we already loaded for the same stock movement and have data, skip re-loading
+        if (_lastLoadedStockMovementId == StockMovement?.Id && (warehouses?.Count > 0 || movementTypes?.Count > 0 || items?.Count > 0))
+        {
+            // ensure flags are cleared in case they were left set
+            _isLoadingInProgress = false;
+            isLoadingDialog = false;
+            await InvokeAsync(StateHasChanged);
+            return;
+        }
+
+        // If a load is already in progress, skip (prevents overlapping calls)
+        if (_isLoadingInProgress)
+            return;
+
+        _isLoadingInProgress = true;
+        isLoadingDialog = true;
+
+        try
+        {
+
+            // تحميل البيانات بشكل منفصل لتجنب الأخطاء
+            var warehousesResult = await getAllWarehousesUseCase.ExecuteAsync();
+            var movementTypesResult = await getAllStockMovementTypesUseCase.ExecuteAsync();
+            var itemsResult = await getAllItemsUseCase.ExecuteAsync();
+
+            warehouses = warehousesResult?.ToList() ?? new List<WarehouseDto>();
+            movementTypes = movementTypesResult?.ToList() ?? new List<StockMovementTypeDto>();
+            items = itemsResult?.ToList() ?? new List<ItemDto>();
+
+            if (IsEditMode && StockMovement is { Id: > 0 })
+            {
+                model = StockMovement;
+                // ensure lines list is initialized to avoid null reference during render
+                model.Lines ??= new List<StockMovementLineDto>();
+                movementDate = StockMovement.MovementDate;
+            }
+            else
+            {
+                model = new StockMovementDto
+                    {
+                        Lines = new List<StockMovementLineDto>()
+                    };
+                movementDate = DateTime.Now;
+            }
+
+            // remember loaded id to avoid reloading repeatedly
+            _lastLoadedStockMovementId = StockMovement?.Id;
+            
+            // temporary user-visible confirmation for debugging (remove in production)
+            Snackbar.Add("تم تحميل بيانات النموذج", Severity.Info);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"حدث خطأ أثناء تحميل البيانات: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            isLoadingDialog = false;
+            _isLoadingInProgress = false;
+            // 🔥 تأكد من تحديث واجهة المستخدم بعد تحميل البيانات
+            await InvokeAsync(StateHasChanged);
+
+            Console.WriteLine($"[StockMovementDialog] OnParametersSetAsync finished. StockMovementId={StockMovement?.Id}, lastLoaded={_lastLoadedStockMovementId}, isLoading={isLoadingDialog}");
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // Safety: if data is already present but spinner still visible, hide it
+        if (isLoadingDialog && (warehouses?.Count > 0 || movementTypes?.Count > 0 || items?.Count > 0))
+        {
+            Console.WriteLine($"[StockMovementDialog] OnAfterRenderAsync clearing spinner because data present. lastLoaded={_lastLoadedStockMovementId}");
+            isLoadingDialog = false;
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    private async Task AddLineAsync()
+    {
+        model.Lines.Add(new StockMovementLineDto { Quantity = 1, UnitId = 1 });
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task GenerateNumberAsync()
+    {
+        try
+        {
+            isLoadingDialog = true;
+            await InvokeAsync(StateHasChanged);
+            var generated = await createStockMovementUseCase.GenerateMovementNumberAsync();
+            model.MovementNo = generated;
+            Snackbar.Add($"تم توليد رقم الحركة: {generated}", Severity.Success);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"خطأ في توليد رقم الحركة: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            isLoadingDialog = false;
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    
+
+    private async Task RemoveLineAsync(StockMovementLineDto line)
+    {
+        model.Lines.Remove(line);
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private void Cancel() => MudDialog?.Cancel();
+
+    private async Task Save()
+    {
+        await form!.Validate();
+        if (!success || model.Lines.Count == 0) return;
+
+        isSubmitting = true;
+
+        try
+        {
+            model.MovementDate = movementDate ?? DateTime.Now;
+
+            if (IsEditMode)
+            {
+                var request = new UpdateStockMovementRequest
+                {
+                    MovementTypeId = model.MovementTypeId,
+                    FromWarehouseId = model.FromWarehouseId,
+                    ToWarehouseId = model.ToWarehouseId,
+                    MovementDate = model.MovementDate,
+                    ReferenceNo = model.ReferenceNo,
+                    Notes = model.Notes,
+                    Lines = model.Lines.Select(l => new StockMovementLineRequest
+                    {
+                        ItemId = l.ItemId,
+                        Quantity = l.Quantity,
+                        UnitId = l.UnitId,
+                        Notes = l.Notes
+                    }).ToList()
+                };
+
+                await updateStockMovementUseCase.ExecuteAsync(model.Id, request);
+                Snackbar.Add("تم تعديل الحركة بنجاح", Severity.Success);
+            }
+            else
+            {
+                var request = new CreateStockMovementRequest
+                {
+                    MovementNo = model.MovementNo, // may be null/empty - service can auto-generate
+                    MovementTypeId = model.MovementTypeId,
+                    FromWarehouseId = model.FromWarehouseId,
+                    ToWarehouseId = model.ToWarehouseId,
+                    MovementDate = model.MovementDate,
+                    ReferenceNo = model.ReferenceNo,
+                    Notes = model.Notes,
+                    Lines = model.Lines.Select(l => new StockMovementLineRequest
+                    {
+                        ItemId = l.ItemId,
+                        Quantity = l.Quantity,
+                        UnitId = l.UnitId,
+                        Notes = l.Notes
+                    }).ToList()
+                };
+
+                // If MovementNo not provided, call CreateWithAutoNumberAsync to generate one server-side
+                if (string.IsNullOrWhiteSpace(request.MovementNo))
+                {
+                    await createStockMovementUseCase.CreateWithAutoNumberAsync(request);
+                }
+                else
+                {
+                    await createStockMovementUseCase.ExecuteAsync(request);
+                }
+
+                Snackbar.Add("تم إضافة الحركة بنجاح", Severity.Success);
+            }
+
+            MudDialog?.Close(DialogResult.Ok(true));
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"حدث خطأ أثناء الحفظ: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            isSubmitting = false;
+        }
+    }
+}

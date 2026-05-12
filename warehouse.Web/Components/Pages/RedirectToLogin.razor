@@ -1,0 +1,20 @@
+﻿@inject NavigationManager Navigation
+@inject AuthenticationStateProvider AuthStateProvider
+
+@code {
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+
+        var authState = await AuthStateProvider.GetAuthenticationStateAsync();
+        var user = authState.User;
+
+        if (user.Identity is null || !user.Identity.IsAuthenticated)
+        {
+            var returnUrl = Uri.EscapeDataString(
+                Navigation.Uri.Replace(Navigation.BaseUri, "/"));
+                
+            Navigation.NavigateTo($"/login?ReturnUrl={returnUrl}", forceLoad: false);
+        }
+    }
+}

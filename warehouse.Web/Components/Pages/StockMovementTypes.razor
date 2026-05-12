@@ -1,0 +1,197 @@
+@page "/stockmovementtypes"
+@attribute [Authorize]
+@inject GetAllStockMovementTypesUseCase getAllStockMovementTypesUseCase
+@inject DeleteStockMovementTypeUseCase deleteStockMovementTypeUseCase
+@inject ISnackbar Snackbar
+@inject IDialogService DialogService
+
+<MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="mt-4">
+
+    <!-- عنوان الصفحة -->
+    <MudPaper Elevation="4" Class="rounded-lg pa-4">
+        <MudText Typo="Typo.h4" Align="Align.Center" GutterBottom="true">
+            إدارة أنواع الحركات المخزنية
+        </MudText>
+    </MudPaper>
+
+    <MudPaper Elevation="2" Class="mt-4 pa-4">
+        <MudToolBar Dense="true">
+            <MudTextField @bind-Value="searchString"
+                          Placeholder="ابحث بالكود أو الاسم"
+                          Adornment="Adornment.Start"
+                          AdornmentIcon="@Icons.Material.Filled.Search"
+                          Immediate="true"
+                          Class="mr-4"
+                          Style="width: 400px;" />
+
+            <MudSpacer />
+
+            <MudButton Variant="Variant.Filled"
+                       Color="Color.Primary"
+                       StartIcon="@Icons.Material.Filled.Add"
+                       OnClick="OpenCreateDialog">
+                إضافة نوع حركة جديد
+            </MudButton>
+        </MudToolBar>
+
+        <MudTable Items="@stockMovementTypes"
+                  Hover="true"
+                  Striped="true"
+                  Dense="true"
+                  Filter="new Func<StockMovementTypeDto, bool>(FilterFunc)"
+                  SortLabel="فرز حسب"
+                  Elevation="0"
+                  Class="mt-4"
+                  @ref="table">
+            <HeaderContent>
+                <MudTh><MudTableSortLabel SortBy="new Func<StockMovementTypeDto, object>(x => x.Code)">الكود</MudTableSortLabel></MudTh>
+                <MudTh><MudTableSortLabel SortBy="new Func<StockMovementTypeDto, object>(x => x.Name)">الاسم</MudTableSortLabel></MudTh>
+                <MudTh><MudTableSortLabel SortBy="new Func<StockMovementTypeDto, object>(x => x.Direction)">اتجاه الحركة</MudTableSortLabel></MudTh>
+                <MudTh Style="text-align: center;">الإجراءات</MudTh>
+            </HeaderContent>
+
+            <RowTemplate>
+                <MudTd DataLabel="الكود">@context.Code</MudTd>
+                <MudTd DataLabel="الاسم">@context.Name</MudTd>
+                <MudTd DataLabel="اتجاه الحركة">
+                    <MudChip T="string" Color="@(context.Direction == 1 ? Color.Success : Color.Error)" Size="Size.Small">
+                        @context.DirectionName
+                    </MudChip>
+                </MudTd>
+                <MudTd Style="text-align: center;">
+                    <MudIconButton Icon="@Icons.Material.Filled.Edit"
+                                   Color="Color.Info"
+                                   OnClick="() => OpenEditDialog(context.Id)"
+                                   Class="mr-2" />
+                    <MudIconButton Icon="@Icons.Material.Filled.Delete"
+                                   Color="Color.Error"
+                                   OnClick="() => DeleteStockMovementTypeAsync(context.Id)" />
+                </MudTd>
+            </RowTemplate>
+
+            <NoRecordsContent>
+                <MudText Align="Align.Center">لا توجد سجلات لعرضها</MudText>
+            </NoRecordsContent>
+
+            <LoadingContent>
+                <MudProgressCircular Indeterminate="true" Color="Color.Primary" />
+            </LoadingContent>
+
+            <PagerContent>
+                <MudTablePager PageSizeOptions="new int[] { 10, 25, 50 }" />
+            </PagerContent>
+        </MudTable>
+    </MudPaper>
+</MudContainer>
+
+@code {
+    private List<StockMovementTypeDto> stockMovementTypes = new();
+    private string searchString = string.Empty;
+    private MudTable<StockMovementTypeDto> table = null!;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadStockMovementTypesAsync();
+    }
+
+    private async Task LoadStockMovementTypesAsync()
+    {
+        try
+        {
+            stockMovementTypes = (await getAllStockMovementTypesUseCase.ExecuteAsync()).ToList();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"حدث خطأ أثناء تحميل البيانات: {ex.Message}", Severity.Error);
+        }
+
+        await table?.ReloadServerData();
+        StateHasChanged();
+    }
+
+    private bool FilterFunc(StockMovementTypeDto type) =>
+        string.IsNullOrWhiteSpace(searchString) ||
+        type.Code?.Contains(searchString, StringComparison.OrdinalIgnoreCase) == true ||
+        type.Name?.Contains(searchString, StringComparison.OrdinalIgnoreCase) == true;
+
+    private async Task OpenCreateDialog()
+    {
+        var parameters = new DialogParameters
+    {
+        { nameof(StockMovementTypeDialog.StockMovementType), new StockMovementTypeDto() }
+    };
+
+        var dialog = await DialogService.ShowAsync<StockMovementTypeDialog>("إضافة نوع حركة جديد", parameters);
+        var result = await dialog.Result;
+
+        if (!result.Canceled)
+        {
+            await LoadStockMovementTypesAsync();
+            Snackbar.Add("تم إضافة نوع الحركة بنجاح", Severity.Success);
+        }
+    }
+    private async Task OpenEditDialog(int id)
+    {
+        var type = stockMovementTypes.FirstOrDefault(t => t.Id == id);
+        if (type is null)
+            return;
+
+        var parameters = new DialogParameters
+        {
+            [nameof(StockMovementTypeDialog.StockMovementType)] = new StockMovementTypeDto
+            {
+                Id = type.Id,
+                Code = type.Code,
+                Name = type.Name,
+                Direction = type.Direction
+            },
+            [nameof(StockMovementTypeDialog.IsEditMode)] = true
+        };
+
+        // عنوان الحوار أصبح معرب
+        var dialog = await DialogService.ShowAsync<StockMovementTypeDialog>(
+            title: $"تعديل نوع الحركة: {type.Name}",
+            parameters: parameters);
+
+        var result = await dialog.Result;
+
+        if (result is { Canceled: false })
+        {
+            await LoadStockMovementTypesAsync();
+            Snackbar.Add("تم تعديل نوع الحركة بنجاح", Severity.Success);
+        }
+    }
+
+    private async Task DeleteStockMovementTypeAsync(int id)
+    {
+        var type = stockMovementTypes.FirstOrDefault(t => t.Id == id);
+        if (type == null) return;
+
+        var confirm = await DialogService.ShowMessageBox(
+            "تأكيد الحذف",
+            $"هل أنت متأكد من حذف نوع الحركة **{type.Name}**؟",
+            yesText: "نعم، احذف",
+            cancelText: "إلغاء");
+
+        if (confirm == true)
+        {
+            try
+            {
+                var success = await deleteStockMovementTypeUseCase.ExecuteAsync(id);
+                if (success)
+                {
+                    await LoadStockMovementTypesAsync();
+                    Snackbar.Add("تم حذف نوع الحركة بنجاح", Severity.Success);
+                }
+                else
+                {
+                    Snackbar.Add("فشل حذف نوع الحركة", Severity.Error);
+                }
+            }
+            catch (Exception ex)
+            {
+                Snackbar.Add($"حدث خطأ أثناء الحذف: {ex.Message}", Severity.Error);
+            }
+        }
+    }
+}

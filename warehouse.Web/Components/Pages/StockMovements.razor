@@ -1,0 +1,194 @@
+@page "/stockmovements"
+@attribute [Authorize]
+@inject Warehouse.Application.Contracts.StockMovement.GetAllStockMovementsUseCase getAllStockMovementsUseCase
+@inject DeleteStockMovementUseCase deleteStockMovementUseCase
+@inject ISnackbar Snackbar
+@inject IDialogService DialogService
+@inject NavigationManager Navigation
+
+<div class="page-header-row">
+    <div>
+        <MudText Typo="Typo.h5" Class="fw-bold">تحركات المخزون</MudText>
+        <MudText Typo="Typo.caption" Color="Color.Secondary">متابعة وإدارة حركات المخزون الواردة والصادرة</MudText>
+    </div>
+    <MudSpacer />
+    <MudButton Variant="Variant.Filled"
+               Color="Color.Primary"
+               StartIcon="@Icons.Material.Rounded.Add"
+               OnClick="OpenCreateDialog"
+               Class="add-btn">
+        حركة جديدة
+    </MudButton>
+</div>
+
+<MudPaper Elevation="2" Class="data-panel">
+    <div class="toolbar-row">
+        <MudTextField @bind-Value="searchString"
+                      Placeholder="ابحث برقم الحركة أو الملاحظات..."
+                      Adornment="Adornment.Start"
+                      AdornmentIcon="@Icons.Material.Rounded.Search"
+                      Immediate="true"
+                      Variant="Variant.Outlined"
+                      Margin="Margin.Dense"
+                      Style="max-width:380px;" />
+        <MudSpacer />
+        <MudStack Row Spacing="1">
+            <MudChip T="string" Color="Color.Success" Variant="Variant.Text" Size="Size.Small">
+                @stockMovements.Count(m => m.IsPosted) مرسلة
+            </MudChip>
+            <MudChip T="string" Color="Color.Warning" Variant="Variant.Text" Size="Size.Small">
+                @stockMovements.Count(m => !m.IsPosted) مسودة
+            </MudChip>
+        </MudStack>
+    </div>
+
+    <MudTable Items="@stockMovements"
+              Hover="true"
+              Dense="false"
+              Filter="new Func<StockMovementDto, bool>(FilterFunc)"
+              SortLabel="ترتيب حسب"
+              Elevation="0"
+              Class="modern-table"
+              @ref="table">
+        <HeaderContent>
+            <MudTh><MudTableSortLabel SortBy="new Func<StockMovementDto, object>(x => x.MovementNo ?? string.Empty)">رقم الحركة</MudTableSortLabel></MudTh>
+            <MudTh><MudTableSortLabel SortBy="new Func<StockMovementDto, object>(x => x.MovementTypeName ?? string.Empty)">نوع الحركة</MudTableSortLabel></MudTh>
+            <MudTh>من المخزن</MudTh>
+            <MudTh>إلى المخزن</MudTh>
+            <MudTh><MudTableSortLabel SortBy="new Func<StockMovementDto, object>(x => x.MovementDate)">التاريخ</MudTableSortLabel></MudTh>
+            <MudTh><MudTableSortLabel SortBy="new Func<StockMovementDto, object>(x => x.TotalQuantity)">الكمية</MudTableSortLabel></MudTh>
+            <MudTh>الحالة</MudTh>
+            <MudTh Style="text-align:center; width:100px;">إجراءات</MudTh>
+        </HeaderContent>
+
+        <RowTemplate>
+            <MudTd DataLabel="رقم الحركة">
+                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary"
+                         Style="font-weight:600; font-family:monospace;">
+                    @context.MovementNo
+                </MudChip>
+            </MudTd>
+            <MudTd DataLabel="نوع الحركة">
+                <MudText Typo="Typo.body2" Class="fw-semibold">@context.MovementTypeName</MudText>
+            </MudTd>
+            <MudTd DataLabel="من المخزن">
+                <MudText Typo="Typo.body2" Color="Color.Secondary">@(context.FromWarehouseName ?? "—")</MudText>
+            </MudTd>
+            <MudTd DataLabel="إلى المخزن">
+                <MudText Typo="Typo.body2" Color="Color.Secondary">@(context.ToWarehouseName ?? "—")</MudText>
+            </MudTd>
+            <MudTd DataLabel="التاريخ">
+                <MudText Typo="Typo.body2">@context.MovementDate.ToString("yyyy/MM/dd")</MudText>
+                <MudText Typo="Typo.caption" Color="Color.Secondary">@context.MovementDate.ToString("HH:mm")</MudText>
+            </MudTd>
+            <MudTd DataLabel="الكمية">
+                <MudText Typo="Typo.body2" Class="fw-bold">@context.TotalQuantity.ToString("N2")</MudText>
+            </MudTd>
+            <MudTd>
+                <div class="status-badge @(context.IsPosted ? "status-active" : "status-warning")">
+                    <div class="status-dot"></div>
+                    @(context.IsPosted ? "مرسلة" : "مسودة")
+                </div>
+            </MudTd>
+            <MudTd Style="text-align:center;">
+                <div class="row-actions">
+                    <MudIconButton Icon="@Icons.Material.Rounded.EditNote"
+                                   Size="Size.Small" Color="Color.Primary" Variant="Variant.Filled"
+                                   OnClick="() => OpenEditDialog(context.Id)"
+                                   Disabled="@context.IsPosted" Title="تعديل"
+                                   Class="action-icon-btn" />
+                    <MudIconButton Icon="@Icons.Material.Rounded.DeleteOutline"
+                                   Size="Size.Small" Color="Color.Error" Variant="Variant.Filled"
+                                   OnClick="() => DeleteStockMovementAsync(context.Id)"
+                                   Disabled="@context.IsPosted" Title="حذف"
+                                   Class="action-icon-btn" />
+                </div>
+            </MudTd>
+        </RowTemplate>
+
+        <NoRecordsContent>
+            <div class="empty-table-state">
+                <MudIcon Icon="@Icons.Material.Rounded.SwapHoriz" Size="Size.Large" Color="Color.Secondary" />
+                <MudText Typo="Typo.body1" Color="Color.Secondary" Class="mt-2">لا توجد تحركات للعرض</MudText>
+            </div>
+        </NoRecordsContent>
+
+        <LoadingContent>
+            <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+        </LoadingContent>
+
+        <PagerContent>
+            <MudTablePager PageSizeOptions="new int[] { 10, 25, 50 }" RowsPerPageString="صفوف في الصفحة:" />
+        </PagerContent>
+    </MudTable>
+</MudPaper>
+
+@code {
+    private List<StockMovementDto> stockMovements = new();
+    private string searchString = string.Empty;
+    private MudTable<StockMovementDto> table = null!;
+
+    protected override async Task OnInitializedAsync() => await LoadStockMovementsAsync();
+
+    private async Task LoadStockMovementsAsync()
+    {
+        try { stockMovements = (await getAllStockMovementsUseCase.ExecuteAsync()).ToList(); }
+        catch (Exception ex) { Snackbar.Add($"خطأ: {ex.Message}", Severity.Error); }
+        await table?.ReloadServerData();
+        StateHasChanged();
+    }
+
+    private bool FilterFunc(StockMovementDto m) =>
+        string.IsNullOrWhiteSpace(searchString) ||
+        (m.MovementNo?.Contains(searchString, StringComparison.OrdinalIgnoreCase) ?? false) ||
+        (m.Notes?.Contains(searchString, StringComparison.OrdinalIgnoreCase) ?? false);
+
+    private async Task OpenCreateDialog()
+    {
+        var options = new DialogOptions { MaxWidth = MaxWidth.ExtraLarge, FullWidth = true, CloseButton = true };
+        var dialog = DialogService.Show<StockMovementDialog>("إضافة حركة جديدة",
+            new DialogParameters { [nameof(StockMovementDialog.StockMovement)] = new StockMovementDto() }, options);
+        if (!(await dialog.Result).Canceled)
+        {
+            await LoadStockMovementsAsync();
+            Snackbar.Add("تم إضافة الحركة بنجاح ✓", Severity.Success);
+        }
+    }
+
+    private async Task OpenEditDialog(long id)
+    {
+        var movement = stockMovements.FirstOrDefault(m => m.Id == id);
+        if (movement is null) return;
+
+        var dialog = await DialogService.ShowAsync<StockMovementDialog>($"تعديل: {movement.MovementNo}", new DialogParameters
+        {
+            [nameof(StockMovementDialog.StockMovement)] = movement,
+            [nameof(StockMovementDialog.IsEditMode)] = true
+        });
+        if (!(await dialog.Result).Canceled)
+        {
+            await LoadStockMovementsAsync();
+            Snackbar.Add("تم تعديل الحركة بنجاح ✓", Severity.Success);
+        }
+    }
+
+    private async Task DeleteStockMovementAsync(long id)
+    {
+        var movement = stockMovements.FirstOrDefault(m => m.Id == id);
+        if (movement == null) return;
+
+        if (await DialogService.ShowMessageBox("تأكيد الحذف", $"هل أنت متأكد من حذف الحركة **{movement.MovementNo}**؟",
+            yesText: "نعم، احذف", cancelText: "إلغاء") == true)
+        {
+            try
+            {
+                if (await deleteStockMovementUseCase.ExecuteAsync(id))
+                {
+                    await LoadStockMovementsAsync();
+                    Snackbar.Add("تم حذف الحركة", Severity.Info);
+                }
+            }
+            catch (Exception ex) { Snackbar.Add($"خطأ: {ex.Message}", Severity.Error); }
+        }
+    }
+}

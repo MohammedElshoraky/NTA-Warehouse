@@ -1,0 +1,398 @@
+@page "/"
+@attribute [Authorize]
+@inject GetAllItemsUseCase getAllItemsUseCase
+@inject GetAllStockMovementsUseCase getAllStockMovementsUseCase
+@inject GetAllWarehousesUseCase getAllWarehousesUseCase
+@inject ISnackbar Snackbar
+@inject NavigationManager navigationManager
+
+<div class="page-header-block">
+    <div class="page-header-content">
+        <div>
+            <MudText Typo="Typo.h5" Class="fw-bold" Style="margin:0;">لوحة التحكم</MudText>
+            <MudText Typo="Typo.caption" Color="Color.Secondary">
+                @DateTime.Now.ToString("dddd، d MMMM yyyy")
+            </MudText>
+        </div>
+        <MudSpacer />
+        <MudButton Variant="Variant.Outlined"
+                   Color="Color.Primary"
+                   Size="Size.Small"
+                   StartIcon="@Icons.Material.Rounded.Refresh"
+                   OnClick="LoadDashboardDataAsync">
+            تحديث
+        </MudButton>
+    </div>
+</div>
+
+@if (isLoading)
+{
+    <div class="loading-state">
+        <MudProgressCircular Indeterminate="true" Color="Color.Primary" Size="Size.Large" />
+        <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mt-3">جاري تحميل البيانات...</MudText>
+    </div>
+}
+else
+{
+    <MudGrid Spacing="3" Class="mb-4">
+        <MudItem xs="12" sm="6" lg="3">
+            <div class="stat-card stat-card-indigo" @onclick='() => navigationManager.NavigateTo("/items")'>
+                <div class="stat-card-inner">
+                    <div class="stat-icon-wrap" style="background:rgba(129,140,248,0.15);">
+                        <MudIcon Icon="@Icons.Material.Rounded.Inventory2" Style="color:#818cf8; font-size:28px;" />
+                    </div>
+                    <div class="stat-info">
+                        <div class="stat-label">إجمالي الأصناف</div>
+                        <div class="stat-value">@totalItems</div>
+                    </div>
+                </div>
+                <div class="stat-footer">
+                    <MudIcon Icon="@Icons.Material.Rounded.ArrowBack" Size="Size.Small" Style="opacity:0.5;" />
+                    <span>عرض الأصناف</span>
+                </div>
+            </div>
+        </MudItem>
+
+        <MudItem xs="12" sm="6" lg="3">
+            <div class="stat-card stat-card-emerald" @onclick='() => navigationManager.NavigateTo("/warehouses")'>
+                <div class="stat-card-inner">
+                    <div class="stat-icon-wrap" style="background:rgba(52,211,153,0.15);">
+                        <MudIcon Icon="@Icons.Material.Rounded.Warehouse" Style="color:#34d399; font-size:28px;" />
+                    </div>
+                    <div class="stat-info">
+                        <div class="stat-label">إجمالي المخازن</div>
+                        <div class="stat-value">@totalWarehouses</div>
+                    </div>
+                </div>
+                <div class="stat-footer">
+                    <MudIcon Icon="@Icons.Material.Rounded.ArrowBack" Size="Size.Small" Style="opacity:0.5;" />
+                    <span>عرض المخازن</span>
+                </div>
+            </div>
+        </MudItem>
+
+        <MudItem xs="12" sm="6" lg="3">
+            <div class="stat-card stat-card-amber" @onclick='() => navigationManager.NavigateTo("/stockmovements")'>
+                <div class="stat-card-inner">
+                    <div class="stat-icon-wrap" style="background:rgba(251,191,36,0.15);">
+                        <MudIcon Icon="@Icons.Material.Rounded.Today" Style="color:#fbbf24; font-size:28px;" />
+                    </div>
+                    <div class="stat-info">
+                        <div class="stat-label">تحركات اليوم</div>
+                        <div class="stat-value">@todayMovements</div>
+                    </div>
+                </div>
+                <div class="stat-footer">
+                    <MudIcon Icon="@Icons.Material.Rounded.ArrowBack" Size="Size.Small" Style="opacity:0.5;" />
+                    <span>عرض التحركات</span>
+                </div>
+            </div>
+        </MudItem>
+
+        <MudItem xs="12" sm="6" lg="3">
+            <div class="stat-card stat-card-rose" @onclick='() => navigationManager.NavigateTo("/reports")'>
+                <div class="stat-card-inner">
+                    <div class="stat-icon-wrap" style="background:rgba(248,113,113,0.15);">
+                        <MudIcon Icon="@Icons.Material.Rounded.Assessment" Style="color:#f87171; font-size:28px;" />
+                    </div>
+                    <div class="stat-info">
+                        <div class="stat-label">إجمالي التحركات</div>
+                        <div class="stat-value">@totalMovements</div>
+                    </div>
+                </div>
+                <div class="stat-footer">
+                    <MudIcon Icon="@Icons.Material.Rounded.ArrowBack" Size="Size.Small" Style="opacity:0.5;" />
+                    <span>عرض التقارير</span>
+                </div>
+            </div>
+        </MudItem>
+    </MudGrid>
+
+    <MudGrid Spacing="3">
+        <MudItem xs="12" md="5">
+            <MudPaper Class="data-card pa-0" Elevation="2">
+                <div class="card-section-header">
+                    <MudIcon Icon="@Icons.Material.Rounded.FlashOn" Size="Size.Small" Color="Color.Primary" />
+                    <MudText Typo="Typo.subtitle1" Class="fw-bold">وصول سريع</MudText>
+                </div>
+                <div class="pa-3">
+                    <MudGrid Spacing="2">
+                        @foreach (var (icon, label, color, url) in QuickLinks)
+                        {
+                            <MudItem xs="6">
+                                <MudButton Variant="Variant.Outlined"
+                                           FullWidth="true"
+                                           Size="Size.Medium"
+                                           OnClick="() => navigationManager.NavigateTo(url)"
+                                           Class="quick-link-btn">
+                                    <div class="quick-link-inner">
+                                        <MudIcon Icon="@icon" Color="@color" Size="Size.Medium" />
+                                        <MudText Typo="Typo.caption" Class="mt-1">@label</MudText>
+                                    </div>
+                                </MudButton>
+                            </MudItem>
+                        }
+                    </MudGrid>
+                </div>
+            </MudPaper>
+        </MudItem>
+
+        <MudItem xs="12" md="7">
+            <MudPaper Class="data-card pa-0" Elevation="2">
+                <div class="card-section-header">
+                    <MudIcon Icon="@Icons.Material.Rounded.History" Size="Size.Small" Color="Color.Primary" />
+                    <MudText Typo="Typo.subtitle1" Class="fw-bold">آخر التحركات</MudText>
+                    <MudSpacer />
+                    <MudChip T="string" Size="Size.Small" Color="Color.Primary" Variant="Variant.Text">
+                        @recentMovements?.Count() تحركات
+                    </MudChip>
+                </div>
+
+                @if (recentMovements?.Any() == true)
+                {
+                    <MudList T="StockMovementDto" Dense="true" Class="pa-0">
+                        @foreach (var movement in recentMovements.Take(6))
+                        {
+                            <MudListItem T="StockMovementDto" Class="movement-item">
+                                <div class="movement-item-inner">
+                                    <div class="movement-icon-wrap">
+                                        <MudIcon Icon="@Icons.Material.Rounded.SwapHoriz"
+                                                 Size="Size.Small"
+                                                 Style="color:#818cf8;" />
+                                    </div>
+                                    <div class="movement-info">
+                                        <MudText Typo="Typo.body2" Class="fw-bold">@movement.MovementNo</MudText>
+                                        <MudText Typo="Typo.caption" Color="Color.Secondary">@movement.MovementTypeName</MudText>
+                                    </div>
+                                    <div class="movement-date">
+                                        <MudChip T="string"
+                                                 Color="@(movement.IsPosted ? Color.Success : Color.Warning)"
+                                                 Size="Size.Small"
+                                                 Variant="Variant.Text">
+                                            @(movement.IsPosted ? "مرسلة" : "مسودة")
+                                        </MudChip>
+                                        <MudText Typo="Typo.caption" Color="Color.Secondary">
+                                            @movement.MovementDate.ToString("dd/MM/yyyy")
+                                        </MudText>
+                                    </div>
+                                </div>
+                            </MudListItem>
+                            <MudDivider />
+                        }
+                    </MudList>
+                }
+                else
+                {
+                    <div class="empty-state">
+                        <MudIcon Icon="@Icons.Material.Rounded.Inbox" Size="Size.Large" Color="Color.Secondary" />
+                        <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mt-2">لا توجد تحركات بعد</MudText>
+                    </div>
+                }
+            </MudPaper>
+        </MudItem>
+    </MudGrid>
+}
+
+<style>
+    .page-header-block {
+        margin-bottom: 24px;
+    }
+
+    .page-header-content {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+    }
+
+    .loading-state {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        min-height: 300px;
+    }
+
+    .stat-card {
+        border-radius: 16px;
+        padding: 0;
+        cursor: pointer;
+        transition: transform 0.2s ease, box-shadow 0.2s ease;
+        overflow: hidden;
+        border: 1px solid rgba(255,255,255,0.06);
+    }
+
+    .stat-card:hover {
+        transform: translateY(-4px);
+        box-shadow: 0 20px 40px rgba(0,0,0,0.3) !important;
+    }
+
+    .stat-card-indigo { background: linear-gradient(135deg, #1e1b4b, #1e1e3a); }
+    .stat-card-emerald { background: linear-gradient(135deg, #064e3b, #0f2d1e); }
+    .stat-card-amber { background: linear-gradient(135deg, #451a03, #2a1a08); }
+    .stat-card-rose { background: linear-gradient(135deg, #4c0519, #2d0d1f); }
+
+    .stat-card-inner {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        padding: 20px 20px 12px;
+    }
+
+    .stat-icon-wrap {
+        width: 56px; height: 56px;
+        border-radius: 14px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+    }
+
+    .stat-info {
+        flex: 1;
+    }
+
+    .stat-label {
+        font-size: 0.8rem;
+        color: rgba(255,255,255,0.5);
+        margin-bottom: 4px;
+        font-family: 'Cairo', sans-serif;
+    }
+
+    .stat-value {
+        font-size: 2rem;
+        font-weight: 700;
+        color: #e2e8f0;
+        line-height: 1;
+        font-family: 'Cairo', sans-serif;
+    }
+
+    .stat-footer {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 8px 20px;
+        font-size: 0.75rem;
+        color: rgba(255,255,255,0.35);
+        border-top: 1px solid rgba(255,255,255,0.06);
+        font-family: 'Cairo', sans-serif;
+        direction: rtl;
+    }
+
+    .data-card {
+        border-radius: 16px !important;
+        overflow: hidden;
+        border: 1px solid rgba(255,255,255,0.06) !important;
+        height: 100%;
+    }
+
+    .card-section-header {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 16px 20px;
+        border-bottom: 1px solid rgba(255,255,255,0.06);
+    }
+
+    .quick-link-btn {
+        border-radius: 12px !important;
+        border-color: rgba(255,255,255,0.1) !important;
+        min-height: 72px !important;
+    }
+
+    .quick-link-btn:hover {
+        border-color: rgba(129,140,248,0.4) !important;
+        background: rgba(129,140,248,0.06) !important;
+    }
+
+    .quick-link-inner {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 4px;
+    }
+
+    .movement-item-inner {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        width: 100%;
+        padding: 6px 0;
+    }
+
+    .movement-icon-wrap {
+        width: 36px; height: 36px;
+        border-radius: 10px;
+        background: rgba(129,140,248,0.12);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+    }
+
+    .movement-info {
+        flex: 1;
+    }
+
+    .movement-date {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        gap: 2px;
+    }
+
+    .empty-state {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 40px;
+        opacity: 0.5;
+    }
+</style>
+
+@code {
+    private bool isLoading = true;
+    private int totalItems;
+    private int totalWarehouses;
+    private int todayMovements;
+    private int totalMovements;
+    private List<StockMovementDto>? recentMovements = new();
+
+    private (string icon, string label, Color color, string url)[] QuickLinks = new[]
+    {
+        (Icons.Material.Rounded.Inventory2,   "الأصناف",    Color.Primary, "/items"),
+        (Icons.Material.Rounded.Warehouse,    "المخازن",    Color.Success, "/warehouses"),
+        (Icons.Material.Rounded.MoveToInbox,  "إذن إضافة", Color.Info,    "/stock-in-permit"),
+        (Icons.Material.Rounded.Outbox,       "إذن صرف",   Color.Error,   "/stock-out-permit"),
+        (Icons.Material.Rounded.Category,     "التصنيفات", Color.Warning, "/itemcategories"),
+        (Icons.Material.Rounded.BarChart,     "التقارير",  Color.Secondary,"/reports"),
+    };
+
+    protected override async Task OnInitializedAsync() => await LoadDashboardDataAsync();
+
+    private async Task LoadDashboardDataAsync()
+    {
+        isLoading = true;
+        StateHasChanged();
+        try
+        {
+            var items = (await getAllItemsUseCase.ExecuteAsync()).ToList();
+            var warehouses = (await getAllWarehousesUseCase.ExecuteAsync()).ToList();
+            var movements = (await getAllStockMovementsUseCase.ExecuteAsync()).ToList();
+
+            totalItems = items.Count;
+            totalWarehouses = warehouses.Count;
+            totalMovements = movements.Count;
+            todayMovements = movements.Count(m => m.MovementDate.Date == DateTime.Now.Date);
+            recentMovements = movements.OrderByDescending(m => m.MovementDate).ToList();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"خطأ في تحميل البيانات: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+}

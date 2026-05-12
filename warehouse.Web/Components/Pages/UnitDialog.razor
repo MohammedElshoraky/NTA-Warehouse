@@ -1,0 +1,174 @@
+﻿@using Warehouse.Application.Contracts.Unit
+@using Warehouse.Application.UseCases.Unit
+@inject IUnitService UnitService
+@inject ISnackbar Snackbar
+@inject IDialogService DialogService
+@inject UpdateUnitUseCase updateUnitUseCase
+@inject CreateUnitUseCase createUnitUseCase
+
+<MudDialog MaxWidth="MaxWidth.Medium" FullWidth="true">
+    <TitleContent>
+        <MudText Typo="Typo.h6">
+            @(IsEditMode ? "تعديل الوحدة" : "إضافة وحدة جديدة")
+        </MudText>
+    </TitleContent>
+
+    <DialogContent>
+        @if (isLoading)
+        {
+            <MudProgressCircular Indeterminate="true" Color="Color.Primary" Class="d-flex justify-center my-6" />
+        }
+        else
+        {
+            <MudForm @ref="form" @bind-IsValid="@success">
+                <MudGrid Spacing="3" Justify="Justify.Center">
+                    <!-- الكود -->
+                    <MudItem xs="12" sm="12">
+                        <MudTextField Label="الكود *"
+                                      @bind-Value="model.Code"
+                                      Required="true"
+                                      Clearable="true"
+                                      Immediate="true"
+                                      Validation="@(new Func<string, IEnumerable<string>>(ValidateCode))" />
+                    </MudItem>
+
+                    <!-- الاسم -->
+                    <MudItem xs="12" sm="12">
+                        <MudTextField Label="اسم الوحدة *"
+                                      @bind-Value="model.Name"
+                                      Required="true"
+                                      Clearable="true"
+                                      Immediate="true"
+                                      Validation="@(new Func<string, IEnumerable<string>>(ValidateName))" />
+                    </MudItem>
+                </MudGrid>
+            </MudForm>
+        }
+    </DialogContent>
+
+    <DialogActions>
+        <MudButton OnClick="Cancel" Disabled="@isSubmitting">إلغاء</MudButton>
+        <MudButton Variant="Variant.Filled"
+                   Color="Color.Primary"
+                   Disabled="@(isLoading || isSubmitting || !success)"
+                   OnClick="Save">
+            @if (isSubmitting)
+            {
+                <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
+                <span>جاري الحفظ...</span>
+            }
+            else
+            {
+                @(IsEditMode ? "تحديث" : "حفظ")
+            }
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance? MudDialog { get; set; }
+
+    [Parameter] public bool IsEditMode { get; set; }
+    [Parameter] public UnitDto? Unit { get; set; }
+
+    private UnitDto model = new();
+    private MudForm? form;
+    private bool success;
+    private bool isLoading = true;
+    private bool isSubmitting = false;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (IsEditMode && Unit != null && Unit.Id > 0)
+        {
+            await LoadUnitData();
+        }
+        else
+        {
+            model = new UnitDto();
+        }
+        isLoading = false;
+    }
+
+    private async Task LoadUnitData()
+    {
+        try
+        {
+            var unit = await UnitService.GetByIdAsync(Unit.Id);
+            if (unit != null)
+            {
+                model = unit;
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"خطأ في جلب بيانات الوحدة: {ex.Message}", Severity.Error);
+        }
+    }
+
+    private void Cancel() => MudDialog?.Cancel();
+
+    private async Task Save()
+    {
+        await form!.Validate();
+        if (!success) return;
+
+        isSubmitting = true;
+
+        try
+        {
+            if (IsEditMode)
+            {
+                var request = new UpdateUnitRequest
+                {
+                    Id=model.Id,
+                    Code = model.Code,
+                    Name = model.Name
+                };
+
+                await updateUnitUseCase.ExecuteAsync(model.Id, request);
+                Snackbar.Add("تم تعديل الوحدة بنجاح", Severity.Success);
+            }
+            else
+            {
+                var request = new CreateUnitRequest
+                {
+                    Code = model.Code,
+                    Name = model.Name
+                };
+
+                await createUnitUseCase.ExecuteAsync(request);
+                Snackbar.Add("تم إضافة الوحدة بنجاح", Severity.Success);
+            }
+
+            MudDialog?.Close(DialogResult.Ok(true));
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"حدث خطأ أثناء الحفظ: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            isSubmitting = false;
+        }
+    }
+
+    // Validations
+    private IEnumerable<string> ValidateCode(string? code)
+    {
+        if (string.IsNullOrWhiteSpace(code))
+            yield return "الكود مطلوب";
+
+        if (code?.Length is < 2 or > 20)
+            yield return "يجب أن يكون الكود بين 2 و20 حرف";
+    }
+
+    private IEnumerable<string> ValidateName(string? name)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+            yield return "اسم الوحدة مطلوب";
+
+        if (name?.Length is < 3 or > 100)
+            yield return "يجب أن يكون الاسم بين 3 و100 حرف";
+    }
+}

@@ -1,0 +1,585 @@
+@page "/stock-movement-report"
+@attribute [Authorize]
+@using Warehouse.Application.Contracts.StockMovement
+@using Warehouse.Application.UseCases.StockMovement
+@inject GetAllStockMovementsUseCase getAllStockMovementsUseCase
+@inject GetStockMovementByIdUseCase getStockMovementByIdUseCase
+@inject ISnackbar Snackbar
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
+
+<PageTitle>تقرير تحركات المخزون</PageTitle>
+
+<style>
+    .report-container {
+        direction: rtl;
+        font-family: 'Cairo', 'Segoe UI', sans-serif;
+    }
+
+    .movements-list-section {
+        max-height: 600px;
+        overflow-y: auto;
+        border: 1px solid var(--mud-palette-divider);
+        border-radius: 8px;
+        background-color: var(--mud-palette-surface);
+    }
+
+    .movement-item {
+        padding: 12px;
+        border-bottom: 1px solid var(--mud-palette-divider);
+        cursor: pointer;
+        transition: background-color 0.2s;
+    }
+
+    .movement-item:hover {
+        background-color: var(--mud-palette-action-default-hover);
+    }
+
+    .movement-item.active {
+        background-color: var(--mud-palette-primary-hover);
+        border-right: 4px solid var(--mud-palette-primary);
+    }
+
+    .report-header {
+        background: linear-gradient(135deg, var(--mud-palette-primary) 0%, var(--mud-palette-primary-darken) 100%);
+        color: white;
+        padding: 20px;
+        border-radius: 8px;
+        margin-bottom: 20px;
+        text-align: center;
+    }
+
+    .report-title {
+        font-size: 1.8rem;
+        font-weight: bold;
+        margin-bottom: 8px;
+    }
+
+    .report-content {
+        background: var(--mud-palette-surface);
+        padding: 20px;
+        border-radius: 8px;
+        border: 1px solid var(--mud-palette-divider);
+    }
+
+    .field-row {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 16px;
+        margin-bottom: 12px;
+    }
+
+    .field-group {
+        display: flex;
+        flex-direction: column;
+    }
+
+    .field-label {
+        font-weight: 600;
+        color: var(--mud-palette-text-secondary);
+        font-size: 0.85rem;
+        margin-bottom: 4px;
+        text-transform: uppercase;
+    }
+
+    .field-value {
+        color: var(--mud-palette-text-primary);
+        font-size: 0.95rem;
+        padding: 8px 12px;
+        background: var(--mud-palette-background);
+        border-radius: 4px;
+        border-right: 3px solid var(--mud-palette-primary);
+    }
+
+    .details-table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-top: 16px;
+    }
+
+    .details-table th {
+        background: var(--mud-palette-primary);
+        color: var(--mud-palette-primary-contrast-text);
+        padding: 12px 8px;
+        text-align: right;
+        font-weight: 600;
+        border: 1px solid var(--mud-palette-primary);
+    }
+
+    .details-table td {
+        padding: 10px 8px;
+        border: 1px solid var(--mud-palette-divider);
+        text-align: right;
+        color: var(--mud-palette-text-primary);
+    }
+
+    .details-table tbody tr:nth-child(even) {
+        background-color: var(--mud-palette-surface);
+    }
+
+    .details-table tbody tr:hover {
+        background-color: var(--mud-palette-action-default-hover);
+    }
+
+    .totals-row {
+        background-color: var(--mud-palette-primary-lighten) !important;
+        font-weight: bold;
+        border-top: 2px solid var(--mud-palette-primary);
+        color: var(--mud-palette-text-primary);
+    }
+
+    .no-selection {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 400px;
+        color: var(--mud-palette-text-disabled);
+        flex-direction: column;
+    }
+
+    .no-selection-icon {
+        font-size: 3rem;
+        margin-bottom: 16px;
+        opacity: 0.5;
+    }
+
+    .movement-summary {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: 12px;
+        margin-bottom: 16px;
+    }
+
+    .summary-card {
+        background: var(--mud-palette-surface);
+        border-left: 4px solid var(--mud-palette-primary);
+        padding: 12px;
+        border-radius: 4px;
+        box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+
+    .summary-label {
+        font-size: 0.75rem;
+        color: var(--mud-palette-text-secondary);
+        font-weight: 600;
+        text-transform: uppercase;
+    }
+
+    .summary-value {
+        font-size: 1.2rem;
+        color: var(--mud-palette-primary);
+        font-weight: bold;
+        margin-top: 4px;
+    }
+
+    .empty-state {
+        text-align: center;
+        padding: 40px;
+        color: var(--mud-palette-text-disabled);
+    }
+
+    .print-button {
+        margin-left: 12px;
+    }
+
+    /* Print Styles */
+    @@media print {
+        .movements-list-section { display: none !important; }
+        .toolbar { display: none !important; }
+        .no-print { display: none !important; }
+        body { background: white !important; }
+        .report-content { 
+            border: 1px solid #000 !important; 
+            box-shadow: none !important; 
+            background: white !important;
+            color: black !important;
+        }
+        .field-value, .summary-card {
+            background: #f8f9fa !important;
+            color: black !important;
+            border-color: #1a237e !important;
+        }
+    }
+</style>
+
+<MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="mt-4 report-container">
+    <!-- Header -->
+    <div class="report-header no-print">
+        <div class="report-title">
+            <MudIcon Icon="@Icons.Material.Filled.Assessment" Style="vertical-align: middle; margin-left: 12px;" />
+            تقرير اضافه تحركات المخزون
+        </div>
+        <MudText Typo="Typo.subtitle2">اختر حركة من القائمة لعرض التفاصيل الكاملة</MudText>
+    </div>
+
+    <!-- Main Content -->
+    <MudGrid Spacing="3">
+        <!-- Left Column: Movements List -->
+        <MudItem xs="12" sm="4" Class="no-print">
+            <MudPaper Elevation="2" Class="pa-3">
+                <MudStack Spacing="2">
+                    <MudStack Row="true" AlignItems="AlignItems.Center">
+                        <MudText Typo="Typo.h6" Style="flex: 1;">قائمة الحركات</MudText>
+                        @if (isLoading)
+                        {
+                            <MudProgressCircular Indeterminate="true" Size="Size.Small" />
+                        }
+                    </MudStack>
+
+                    <MudTextField @bind-Value="searchString"
+                                  Placeholder="ابحث برقم الحركة"
+                                  Variant="Variant.Outlined"
+                                  Adornment="Adornment.Start"
+                                  AdornmentIcon="@Icons.Material.Filled.Search"
+                                  Dense="true" />
+
+                    @if (filteredMovements.Any())
+                    {
+                        <div class="movements-list-section">
+                            @foreach (var movement in filteredMovements)
+                            {
+                                <div class="movement-item @(selectedMovement?.Id == movement.Id ? "active" : "")"
+                                     @onclick="() => SelectMovement(movement)">
+                                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                                        <div>
+                                            <MudText Typo="Typo.subtitle2" Style="font-weight: 600;">
+                                                @movement.MovementNo
+                                            </MudText>
+                                            <MudText Typo="Typo.caption">
+                                                @movement.MovementDate.ToString("dd/MM/yyyy")
+                                            </MudText>
+                                        </div>
+                                        <MudChip T="string"
+                                                 Color="@(movement.IsPosted ? Color.Success : Color.Warning)"
+                                                 Size="Size.Small"
+                                                 Icon="@(movement.IsPosted ? Icons.Material.Filled.CheckCircle : Icons.Material.Filled.Schedule)">
+                                            @(movement.IsPosted ? "مرسلة" : "مسودة")
+                                        </MudChip>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    }
+                    else if (!isLoading)
+                    {
+                        <div class="empty-state">
+                            <MudText Typo="Typo.body2">لا توجد حركات متاحة</MudText>
+                        </div>
+                    }
+                </MudStack>
+            </MudPaper>
+        </MudItem>
+
+        <!-- Right Column: Detailed Report -->
+        <MudItem xs="12" sm="8">
+            @if (isLoadingDetail)
+            {
+                <MudPaper Elevation="2" Class="pa-4" Style="display: flex; align-items: center; justify-content: center; min-height: 400px;">
+                    <MudStack AlignItems="AlignItems.Center" Spacing="2">
+                        <MudProgressCircular Indeterminate="true" Color="Color.Primary" Size="Size.Large" />
+                        <MudText>جاري تحميل التفاصيل...</MudText>
+                    </MudStack>
+                </MudPaper>
+            }
+            else if (selectedMovement == null)
+            {
+                <MudPaper Elevation="2" Class="pa-4">
+                    <div class="no-selection">
+                        <MudIcon Icon="@Icons.Material.Filled.FolderOpen" Class="no-selection-icon" />
+                        <MudText Typo="Typo.subtitle1">اختر حركة من القائمة لعرض التفاصيل</MudText>
+                    </div>
+                </MudPaper>
+            }
+            else
+            {
+                <MudPaper Elevation="2" Class="report-content">
+                    <!-- Toolbar -->
+                    <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="mb-3 no-print">
+                        <MudText Typo="Typo.h6" Style="color: var(--mud-palette-primary); font-weight: 700;">
+                            تفاصيل الحركة #@selectedMovement.MovementNo
+                        </MudText>
+                        <MudButton Variant="Variant.Filled"
+                                   Size="Size.Small"
+                                   StartIcon="@Icons.Material.Rounded.PictureAsPdf"
+                                   Style="background:linear-gradient(135deg,#6366f1,#8b5cf6); border-radius:8px;"
+                                   OnClick="ExportMovementPdf"
+                                   Disabled="@isExportingPdf">
+                            @if (isExportingPdf)
+                            {
+                                <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="me-1" />
+                            }
+                            تصدير PDF
+                        </MudButton>
+                    </MudStack>
+
+                    <MudDivider Class="mb-4" />
+
+                    <!-- Summary Cards -->
+                    <div class="movement-summary">
+                        <div class="summary-card">
+                            <div class="summary-label">نوع الحركة</div>
+                            <div class="summary-value">@selectedMovement.MovementTypeName</div>
+                        </div>
+                        <div class="summary-card">
+                            <div class="summary-label">التاريخ</div>
+                            <div class="summary-value">@selectedMovement.MovementDate.ToString("dd/MM/yyyy")</div>
+                        </div>
+                        <div class="summary-card">
+                            <div class="summary-label">الحالة</div>
+                            <div class="summary-value">
+                                <MudChip T="string" Color="@(selectedMovement.IsPosted ? Color.Success : Color.Warning)" Size="Size.Small">
+                                    @(selectedMovement.IsPosted ? "مرسلة" : "مسودة")
+                                </MudChip>
+                            </div>
+                        </div>
+                        <div class="summary-card">
+                            <div class="summary-label">إجمالي الكمية</div>
+                            <div class="summary-value">@selectedMovement.TotalQuantity.ToString("N2")</div>
+                        </div>
+                    </div>
+
+                    <MudDivider Class="my-4" />
+
+                    <!-- Header Fields -->
+                    <MudText Typo="Typo.subtitle2" Style="color: var(--mud-palette-primary); font-weight: 700; margin-bottom: 12px;">
+                        <MudIcon Icon="@Icons.Material.Filled.Info" Style="vertical-align: middle; margin-left: 6px;" />
+                        البيانات الأساسية
+                    </MudText>
+
+                    <div class="field-row">
+                        <div class="field-group">
+                            <span class="field-label">رقم الحركة</span>
+                            <span class="field-value">@selectedMovement.MovementNo</span>
+                        </div>
+                        <div class="field-group">
+                            <span class="field-label">نوع الحركة</span>
+                            <span class="field-value">@selectedMovement.MovementTypeName</span>
+                        </div>
+                    </div>
+
+                    <div class="field-row">
+                        <div class="field-group">
+                            <span class="field-label">من المخزن</span>
+                            <span class="field-value">@(selectedMovement.FromWarehouseName ?? "-")</span>
+                        </div>
+                        <div class="field-group">
+                            <span class="field-label">إلى المخزن</span>
+                            <span class="field-value">@(selectedMovement.ToWarehouseName ?? "-")</span>
+                        </div>
+                    </div>
+
+                    <div class="field-row">
+                        <div class="field-group">
+                            <span class="field-label">التاريخ</span>
+                            <span class="field-value">@selectedMovement.MovementDate.ToString("dd/MM/yyyy")</span>
+                        </div>
+                        <div class="field-group">
+                            <span class="field-label">الحالة</span>
+                            <span class="field-value">
+                                @if (selectedMovement.IsPosted)
+                                {
+                                    <MudChip T="string" Color="Color.Success" Icon="@Icons.Material.Filled.CheckCircle" Size="Size.Small">مرسلة</MudChip>
+                                }
+                                else
+                                {
+                                    <MudChip T="string" Color="Color.Warning" Icon="@Icons.Material.Filled.Schedule" Size="Size.Small">مسودة</MudChip>
+                                }
+                            </span>
+                        </div>
+                    </div>
+
+                    @if (!string.IsNullOrEmpty(selectedMovement.Notes))
+                    {
+                        <div class="field-row">
+                            <div class="field-group" style="grid-column: 1 / -1;">
+                                <span class="field-label">ملاحظات</span>
+                                <span class="field-value" style="white-space: pre-wrap;">@selectedMovement.Notes</span>
+                            </div>
+                        </div>
+                    }
+
+                    <MudDivider Class="my-4" />
+
+                    <!-- Details Table -->
+                    <MudText Typo="Typo.subtitle2" Style="color: var(--mud-palette-primary); font-weight: 700; margin-bottom: 12px;">
+                        <MudIcon Icon="@Icons.Material.Filled.TableRows" Style="vertical-align: middle; margin-left: 6px;" />
+                        تفاصيل الأصناف
+                    </MudText>
+
+                    @if (selectedMovement.Lines != null && selectedMovement.Lines.Any())
+                    {
+                        <table class="details-table">
+                            <thead>
+                                <tr>
+                                    <th style="width: 40px;">#</th>
+                                    <th>كود الصنف</th>
+                                    <th>اسم الصنف</th>
+                                    <th>الوحدة</th>
+                                    <th>الكمية</th>
+                                    <th>سعر الوحدة</th>
+                                    <th>الإجمالي</th>
+                                    <th>ملاحظات</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @for (int i = 0; i < selectedMovement.Lines.Count; i++)
+                                {
+                                    var line = selectedMovement.Lines[i];
+                                    <tr>
+                                        <td style="font-weight: 600;">@(i + 1)</td>
+                                        <td>@(line.ItemCode ?? "-")</td>
+                                        <td style="font-weight: 500;">@(line.ItemName ?? "-")</td>
+                                        <td>@(line.UnitName ?? "-")</td>
+                                        <td style="text-align: center;">@line.Quantity.ToString("N2")</td>
+                                        <td style="text-align: left;">@((line.UnitCost ?? 0).ToString("N2"))</td>
+                                        <td style="text-align: left; font-weight: 600; color: var(--mud-palette-success);">
+                                            @((line.Quantity * (line.UnitCost ?? 0)).ToString("N2"))
+                                        </td>
+                                        <td>@(line.Notes ?? "-")</td>
+                                    </tr>
+                                }
+                                <tr class="totals-row">
+                                    <td colspan="4" style="text-align: right; padding-right: 12px;">الإجمالي</td>
+                                    <td style="text-align: center;">@selectedMovement.Lines.Sum(l => l.Quantity).ToString("N2")</td>
+                                    <td colspan="1"></td>
+                                    <td style="text-align: left;">@selectedMovement.Lines.Sum(l => l.Quantity * (l.UnitCost ?? 0)).ToString("N2")</td>
+                                    <td></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    }
+                    else
+                    {
+                        <MudAlert Severity="Severity.Info" Class="mt-3">لا توجد تفاصيل أصناف</MudAlert>
+                    }
+                </MudPaper>
+            }
+        </MudItem>
+    </MudGrid>
+</MudContainer>
+
+@code {
+    private List<StockMovementDto> allMovements = new();
+    private StockMovementDto? selectedMovement = null;
+    private string searchString = string.Empty;
+    private bool isLoading = true;
+    private bool isLoadingDetail = false;
+    private bool isExportingPdf = false;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            await LoadMovements();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"خطأ في التحميل: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private async Task LoadMovements()
+    {
+        isLoading = true;
+        try
+        {
+            var movements = await getAllStockMovementsUseCase.ExecuteAsync(1);
+            allMovements = movements
+                .OrderByDescending(m => m.MovementDate)
+                .ToList();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"خطأ في تحميل الحركات: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            isLoading = false;
+            StateHasChanged();
+        }
+    }
+
+    private List<StockMovementDto> filteredMovements =>
+        string.IsNullOrWhiteSpace(searchString)
+            ? allMovements
+            : allMovements
+                .Where(m => m.MovementNo.Contains(searchString, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+
+    private async Task SelectMovement(StockMovementDto movement)
+    {
+        isLoadingDetail = true;
+        try
+        {
+            selectedMovement = await getStockMovementByIdUseCase.ExecuteAsync(movement.Id);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"خطأ في تحميل التفاصيل: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            isLoadingDetail = false;
+        }
+    }
+
+    private async Task ExportMovementPdf()
+    {
+        if (selectedMovement == null) return;
+        isExportingPdf = true;
+        try
+        {
+            var columns = new[]
+            {
+                new { key = "no",         label = "#" },
+                new { key = "itemCode",   label = "كود الصنف" },
+                new { key = "itemName",   label = "اسم الصنف" },
+                new { key = "unitName",   label = "الوحدة" },
+                new { key = "quantity",   label = "الكمية" },
+                new { key = "unitCost",   label = "سعر الوحدة" },
+                new { key = "total",      label = "الإجمالي" },
+                new { key = "notes",      label = "ملاحظات" },
+            };
+
+            var rows = (selectedMovement.Lines ?? new()).Select((l, i) => new Dictionary<string, object?>
+            {
+                ["no"]       = (i + 1).ToString(),
+                ["itemCode"] = l.ItemCode ?? "—",
+                ["itemName"] = l.ItemName ?? "—",
+                ["unitName"] = l.UnitName ?? "—",
+                ["quantity"] = l.Quantity.ToString("N2"),
+                ["unitCost"] = (l.UnitCost ?? 0).ToString("N2"),
+                ["total"]    = (l.Quantity * (l.UnitCost ?? 0)).ToString("N2"),
+                ["notes"]    = l.Notes ?? "—",
+            }).ToList();
+
+            var summary = new[]
+            {
+                new { label = "رقم الحركة",    value = (object)(selectedMovement.MovementNo ?? "—"), color = "#818cf8" },
+                new { label = "نوع الحركة",    value = (object)(selectedMovement.MovementTypeName ?? "—"), color = "#34d399" },
+                new { label = "إجمالي الكمية", value = (object)(selectedMovement.TotalQuantity.ToString("N2")), color = "#fbbf24" },
+                new { label = "الحالة",        value = (object)(selectedMovement.IsPosted ? "مرسلة" : "مسودة"), color = selectedMovement.IsPosted ? "#34d399" : "#fbbf24" },
+            };
+
+            var subtitle = $"من مخزن: {selectedMovement.FromWarehouseName ?? "—"}  |  إلى مخزن: {selectedMovement.ToWarehouseName ?? "—"}  |  التاريخ: {selectedMovement.MovementDate:dd/MM/yyyy}";
+
+            await JS.InvokeVoidAsync("pdfExport.print",
+                $"تقرير حركة مخزون: {selectedMovement.MovementNo}",
+                subtitle, columns, rows, summary, "#6366f1");
+
+            Snackbar.Add("تم فتح نافذة الطباعة ✓", Severity.Success);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"خطأ في التصدير: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            isExportingPdf = false;
+        }
+    }
+}

@@ -1,0 +1,124 @@
+<MudNavMenu Class="nav-menu-custom pa-2">
+
+    <MudNavLink Href=""
+                Match="NavLinkMatch.All"
+                Icon="@Icons.Material.Rounded.Dashboard"
+                IconColor="Color.Primary"
+                Class="nav-link-custom rounded-lg mb-1">
+        لوحة التحكم
+    </MudNavLink>
+
+    <div class="nav-section-header mt-2">الإعدادات</div>
+
+    <MudNavLink Href="warehouses"
+                Icon="@Icons.Material.Rounded.Warehouse"
+                IconColor="Color.Info"
+                Class="nav-link-custom rounded-lg mb-1">
+        المخازن
+    </MudNavLink>
+
+    <MudNavLink Href="items"
+                Icon="@Icons.Material.Rounded.Inventory2"
+                IconColor="Color.Success"
+                Class="nav-link-custom rounded-lg mb-1">
+        المنتجات والأصناف
+    </MudNavLink>
+
+    <MudNavLink Href="itemcategories"
+                Icon="@Icons.Material.Rounded.Category"
+                IconColor="Color.Warning"
+                Class="nav-link-custom rounded-lg mb-1">
+        تصنيفات الأصناف
+    </MudNavLink>
+
+    <MudNavLink Href="units"
+                Icon="@Icons.Material.Rounded.Straighten"
+                IconColor="Color.Secondary"
+                Class="nav-link-custom rounded-lg mb-1">
+        وحدات القياس
+    </MudNavLink>
+
+    <div class="nav-section-header mt-2">الأذونات</div>
+
+    <MudNavLink Href="/stock-in-permit"
+                Icon="@Icons.Material.Rounded.MoveToInbox"
+                IconColor="Color.Success"
+                Class="nav-link-custom rounded-lg mb-1">
+        إذن إضافة
+    </MudNavLink>
+
+    <MudNavLink Href="/stock-out-permit"
+                Icon="@Icons.Material.Rounded.Outbox"
+                IconColor="Color.Error"
+                Class="nav-link-custom rounded-lg mb-1">
+        إذن صرف
+    </MudNavLink>
+
+    <div class="nav-section-header mt-2">تحركات المخزون</div>
+
+    <MudNavLink Href="stockmovements"
+                Icon="@Icons.Material.Rounded.SwapHoriz"
+                IconColor="Color.Primary"
+                Class="nav-link-custom rounded-lg mb-1">
+        التحركات
+    </MudNavLink>
+
+    <MudNavLink Href="/stock-movement-report"
+                Icon="@Icons.Material.Rounded.Assignment"
+                IconColor="Color.Info"
+                Class="nav-link-custom rounded-lg mb-1">
+        تقرير الإضافة
+    </MudNavLink>
+
+    <MudNavLink Href="/stock-out-permit-report"
+                Icon="@Icons.Material.Rounded.AssignmentReturn"
+                IconColor="Color.Warning"
+                Class="nav-link-custom rounded-lg mb-1">
+        تقرير الصرف
+    </MudNavLink>
+
+    <MudNavLink Href="stockmovementtypes"
+                Icon="@Icons.Material.Rounded.ListAlt"
+                IconColor="Color.Secondary"
+                Class="nav-link-custom rounded-lg mb-1">
+        أنواع التحركات
+    </MudNavLink>
+
+    <div class="nav-section-header mt-2">التقارير</div>
+
+    <MudNavLink Href="reports"
+                Icon="@Icons.Material.Rounded.BarChart"
+                IconColor="Color.Primary"
+                Class="nav-link-custom rounded-lg mb-1">
+        التقارير والإحصاءات
+    </MudNavLink>
+
+</MudNavMenu>
+
+<style>
+    .nav-menu-custom .mud-nav-link {
+        font-size: 0.9rem !important;
+        font-weight: 500 !important;
+        border-radius: 10px !important;
+        transition: all 0.2s ease !important;
+    }
+
+    .nav-menu-custom .mud-nav-link.active {
+        background: linear-gradient(135deg, rgba(99,102,241,0.18), rgba(139,92,246,0.12)) !important;
+        font-weight: 600 !important;
+    }
+
+    .nav-menu-custom .mud-nav-link:hover {
+        background: rgba(99,102,241,0.1) !important;
+    }
+
+    .nav-section-header {
+        padding: 8px 12px 4px;
+        font-size: 0.68rem;
+        font-weight: 700;
+        letter-spacing: 1.2px;
+        text-transform: uppercase;
+        color: var(--mud-palette-text-secondary);
+        opacity: 0.6;
+    }
+</style>

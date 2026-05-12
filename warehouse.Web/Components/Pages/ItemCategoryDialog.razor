@@ -1,0 +1,196 @@
+﻿@using Warehouse.Application.Contracts.ItemCategory
+@using Warehouse.Application.UseCases.ItemCategory
+@inject IItemCategoryService ItemCategoryService
+@inject ISnackbar Snackbar
+@inject IDialogService DialogService
+@inject UpdateItemCategoryUseCase updateItemCategoryUseCase
+@inject CreateItemCategoryUseCase createItemCategoryUseCase
+
+<MudDialog MaxWidth="MaxWidth.Medium" FullWidth="true">
+    <TitleContent>
+        <MudText Typo="Typo.h6">
+            @(IsEditMode ? "تعديل التصنيف" : "إضافة تصنيف جديد")
+        </MudText>
+    </TitleContent>
+
+    <DialogContent>
+        @if (isLoading)
+        {
+            <MudProgressCircular Indeterminate="true" Color="Color.Primary" Class="d-flex justify-center my-6" />
+        }
+        else
+        {
+            <MudForm @ref="form" @bind-IsValid="@success">
+                <MudGrid Spacing="3" Justify="Justify.Center">
+                    <!-- الكود -->
+                    <MudItem xs="12" sm="12">
+                        <MudTextField Label="الكود *"
+                                      @bind-Value="model.Code"
+                                      Required="true"
+                                      Clearable="true"
+                                      Immediate="true"
+                                      Validation="@(new Func<string, IEnumerable<string>>(ValidateCode))" />
+                    </MudItem>
+
+                    <!-- الاسم -->
+                    <MudItem xs="12" sm="12">
+                        <MudTextField Label="اسم التصنيف *"
+                                      @bind-Value="model.Name"
+                                      Required="true"
+                                      Clearable="true"
+                                      Immediate="true"
+                                      Validation="@(new Func<string, IEnumerable<string>>(ValidateName))" />
+                    </MudItem>
+
+                    <!-- الملاحظات -->
+                    <MudItem xs="12">
+                        <MudTextField Label="الملاحظات"
+                                      @bind-Value="model.Notes"
+                                      Lines="4"
+                                      AdornmentIcon="@Icons.Material.Filled.Description" />
+                    </MudItem>
+
+                    <!-- حالة النشاط -->
+                    <MudItem xs="12" sm="6" Class="d-flex align-center justify-center">
+                        <MudSwitch T="bool" @bind-Value="isActiveLocal"
+                                   Color="Color.Primary"
+                                   Label="@(isActiveLocal ? "التصنيف نشط" : "التصنيف غير نشط")"
+                                   Class="my-4" />
+                    </MudItem>
+                </MudGrid>
+            </MudForm>
+        }
+    </DialogContent>
+
+    <DialogActions>
+        <MudButton OnClick="Cancel" Disabled="@isSubmitting">إلغاء</MudButton>
+        <MudButton Variant="Variant.Filled"
+                   Color="Color.Primary"
+                   Disabled="@(isLoading || isSubmitting || !success)"
+                   OnClick="Save">
+            @if (isSubmitting)
+            {
+                <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
+                <span>جاري الحفظ...</span>
+            }
+            else
+            {
+                @(IsEditMode ? "تحديث" : "حفظ")
+            }
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance? MudDialog { get; set; }
+
+    [Parameter] public bool IsEditMode { get; set; }
+    [Parameter] public ItemCategoryDto? ItemCategory { get; set; }
+
+    private ItemCategoryDto model = new();
+    private MudForm? form;
+    private bool success;
+    private bool isActiveLocal = true;
+    private bool isLoading = true;
+    private bool isSubmitting = false;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (IsEditMode && ItemCategory != null && ItemCategory.Id > 0)
+        {
+            await LoadItemCategoryData();
+        }
+        else
+        {
+            model.IsActive = true;
+            isActiveLocal = true;
+        }
+        isLoading = false;
+    }
+
+    private async Task LoadItemCategoryData()
+    {
+        try
+        {
+            var category = await ItemCategoryService.GetByIdAsync(ItemCategory.Id);
+            if (category != null)
+            {
+                model = category;
+                isActiveLocal = model.IsActive;
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"خطأ في جلب بيانات التصنيف: {ex.Message}", Severity.Error);
+        }
+    }
+
+    private void Cancel() => MudDialog?.Cancel();
+
+    private async Task Save()
+    {
+        await form!.Validate();
+        if (!success) return;
+
+        isSubmitting = true;
+
+        try
+        {
+            if (IsEditMode)
+            {
+                var request = new UpdateItemCategoryRequest
+                {
+                    Code = model.Code,
+                    Name = model.Name,
+                    Notes = model.Notes,
+                    IsActive = isActiveLocal
+                };
+
+                await updateItemCategoryUseCase.ExecuteAsync(model.Id, request);
+                Snackbar.Add("تم تعديل التصنيف بنجاح", Severity.Success);
+            }
+            else
+            {
+                var request = new CreateItemCategoryRequest
+                {
+                    Code = model.Code,
+                    Name = model.Name,
+                    Notes = model.Notes,
+                    IsActive = isActiveLocal
+                };
+
+                await createItemCategoryUseCase.ExecuteAsync(request);
+                Snackbar.Add("تم إضافة التصنيف بنجاح", Severity.Success);
+            }
+
+            MudDialog?.Close(DialogResult.Ok(true));
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"حدث خطأ أثناء الحفظ: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            isSubmitting = false;
+        }
+    }
+
+    // Validations
+    private IEnumerable<string> ValidateCode(string? code)
+    {
+        if (string.IsNullOrWhiteSpace(code))
+            yield return "الكود مطلوب";
+
+        if (code?.Length is < 2 or > 20)
+            yield return "يجب أن يكون الكود بين 2 و20 حرف";
+    }
+
+    private IEnumerable<string> ValidateName(string? name)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+            yield return "اسم التصنيف مطلوب";
+
+        if (name?.Length is < 3 or > 100)
+            yield return "يجب أن يكون الاسم بين 3 و100 حرف";
+    }
+}

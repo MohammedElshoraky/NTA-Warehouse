@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/SRC/">
+    <Project Path="Warehouse.Application/Warehouse.Application.csproj" />
+    <Project Path="warehouse.Domain/warehouse.Domain.csproj" />
+    <Project Path="warehouse.Infrastructure/warehouse.Infrastructure.csproj" />
+    <Project Path="warehouse.Web/warehouse.Web.csproj" Id="dde54ec9-b471-485c-96eb-83133c92f0c3" />
+  </Folder>
+</Solution>

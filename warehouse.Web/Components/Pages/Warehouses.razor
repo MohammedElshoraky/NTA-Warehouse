@@ -1,0 +1,185 @@
+@page "/warehouses"
+@attribute [Authorize]
+@inject GetAllWarehousesUseCase getAllWarehousesUseCase
+@inject DeleteWarehouseUseCase deleteWarehouseUseCase
+@inject ISnackbar Snackbar
+@inject IDialogService DialogService
+
+<div class="page-header-row">
+    <div>
+        <MudText Typo="Typo.h5" Class="fw-bold">المخازن والمستودعات</MudText>
+        <MudText Typo="Typo.caption" Color="Color.Secondary">إدارة المخازن وبياناتها</MudText>
+    </div>
+    <MudSpacer />
+    <MudButton Variant="Variant.Filled"
+               Color="Color.Primary"
+               StartIcon="@Icons.Material.Rounded.Add"
+               OnClick="OpenCreateDialog"
+               Class="add-btn">
+        إضافة مخزن
+    </MudButton>
+</div>
+
+<MudPaper Elevation="2" Class="data-panel">
+    <div class="toolbar-row">
+        <MudTextField @bind-Value="searchString"
+                      Placeholder="ابحث بالكود أو الاسم أو الموقع..."
+                      Adornment="Adornment.Start"
+                      AdornmentIcon="@Icons.Material.Rounded.Search"
+                      Immediate="true"
+                      Variant="Variant.Outlined"
+                      Margin="Margin.Dense"
+                      Style="max-width:380px;" />
+        <MudSpacer />
+        <MudChip T="string" Color="Color.Success" Variant="Variant.Text" Size="Size.Small" Icon="@Icons.Material.Rounded.Warehouse">
+            @warehouses.Count مخزن
+        </MudChip>
+    </div>
+
+    <MudTable Items="@warehouses"
+              Hover="true"
+              Dense="false"
+              Filter="new Func<WarehouseDto, bool>(FilterFunc)"
+              SortLabel="ترتيب حسب"
+              Elevation="0"
+              Class="modern-table"
+              @ref="table">
+        <HeaderContent>
+            <MudTh><MudTableSortLabel SortBy="new Func<WarehouseDto, object>(x => x.Code ?? string.Empty)">الكود</MudTableSortLabel></MudTh>
+            <MudTh><MudTableSortLabel SortBy="new Func<WarehouseDto, object>(x => x.Name ?? string.Empty)">الاسم</MudTableSortLabel></MudTh>
+            <MudTh><MudTableSortLabel SortBy="new Func<WarehouseDto, object>(x => x.Location ?? string.Empty)">الموقع</MudTableSortLabel></MudTh>
+            <MudTh>الوصف</MudTh>
+            <MudTh>الحالة</MudTh>
+            <MudTh Style="text-align:center; width:100px;">إجراءات</MudTh>
+        </HeaderContent>
+
+        <RowTemplate>
+            <MudTd DataLabel="الكود">
+                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Success"
+                         Style="font-weight:600; font-family:monospace;">
+                    @context.Code
+                </MudChip>
+            </MudTd>
+            <MudTd DataLabel="الاسم">
+                <MudText Typo="Typo.body2" Class="fw-semibold">@context.Name</MudText>
+            </MudTd>
+            <MudTd DataLabel="الموقع">
+                <div style="display:flex; align-items:center; gap:6px;">
+                    <MudIcon Icon="@Icons.Material.Rounded.LocationOn" Size="Size.Small" Color="Color.Secondary" />
+                    <MudText Typo="Typo.body2" Color="Color.Secondary">@(context.Location ?? "—")</MudText>
+                </div>
+            </MudTd>
+            <MudTd DataLabel="الوصف">
+                <MudText Typo="Typo.body2" Color="Color.Secondary"
+                         Style="max-width:200px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+                    @(context.Description ?? "—")
+                </MudText>
+            </MudTd>
+            <MudTd>
+                <div class="status-badge @(context.IsActive ? "status-active" : "status-inactive")">
+                    <div class="status-dot"></div>
+                    @(context.IsActive ? "نشط" : "معطل")
+                </div>
+            </MudTd>
+            <MudTd Style="text-align:center;">
+                <div class="row-actions">
+                    <MudIconButton Icon="@Icons.Material.Rounded.EditNote"
+                                   Size="Size.Small" Color="Color.Primary" Variant="Variant.Filled"
+                                   OnClick="() => OpenEditDialog(context.Id)" Title="تعديل"
+                                   Class="action-icon-btn" />
+                    <MudIconButton Icon="@Icons.Material.Rounded.DeleteOutline"
+                                   Size="Size.Small" Color="Color.Error" Variant="Variant.Filled"
+                                   OnClick="() => DeleteWarehouseAsync(context.Id)" Title="حذف"
+                                   Class="action-icon-btn" />
+                </div>
+            </MudTd>
+        </RowTemplate>
+
+        <NoRecordsContent>
+            <div class="empty-table-state">
+                <MudIcon Icon="@Icons.Material.Rounded.Warehouse" Size="Size.Large" Color="Color.Secondary" />
+                <MudText Typo="Typo.body1" Color="Color.Secondary" Class="mt-2">لا توجد مخازن للعرض</MudText>
+            </div>
+        </NoRecordsContent>
+
+        <LoadingContent>
+            <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+        </LoadingContent>
+
+        <PagerContent>
+            <MudTablePager PageSizeOptions="new int[] { 10, 25, 50 }" RowsPerPageString="صفوف في الصفحة:" />
+        </PagerContent>
+    </MudTable>
+</MudPaper>
+
+@code {
+    private List<WarehouseDto> warehouses = new();
+    private string searchString = string.Empty;
+    private MudTable<WarehouseDto> table = null!;
+
+    protected override async Task OnInitializedAsync() => await LoadWarehousesAsync();
+
+    private async Task LoadWarehousesAsync()
+    {
+        try { warehouses = (await getAllWarehousesUseCase.ExecuteAsync()).ToList(); }
+        catch (Exception ex) { Snackbar.Add($"خطأ: {ex.Message}", Severity.Error); }
+        await table?.ReloadServerData();
+        StateHasChanged();
+    }
+
+    private bool FilterFunc(WarehouseDto w) =>
+        string.IsNullOrWhiteSpace(searchString) ||
+        (w.Code?.Contains(searchString, StringComparison.OrdinalIgnoreCase) ?? false) ||
+        (w.Name?.Contains(searchString, StringComparison.OrdinalIgnoreCase) ?? false) ||
+        (w.Location?.Contains(searchString, StringComparison.OrdinalIgnoreCase) ?? false) ||
+        (w.Description?.Contains(searchString, StringComparison.OrdinalIgnoreCase) ?? false);
+
+    private async Task OpenCreateDialog()
+    {
+        var dialog = await DialogService.ShowAsync<WarehouseDialog>("إضافة مخزن", new DialogParameters
+        {
+            { nameof(WarehouseDialog.Warehouse), new WarehouseDto { IsActive = true } }
+        });
+        if (!(await dialog.Result).Canceled)
+        {
+            await LoadWarehousesAsync();
+            Snackbar.Add("تم إضافة المخزن بنجاح ✓", Severity.Success);
+        }
+    }
+
+    private async Task OpenEditDialog(int id)
+    {
+        var w = warehouses.FirstOrDefault(x => x.Id == id);
+        if (w is null) return;
+
+        var dialog = await DialogService.ShowAsync<WarehouseDialog>($"تعديل: {w.Name}", new DialogParameters
+        {
+            [nameof(WarehouseDialog.Warehouse)] = new WarehouseDto { Id = w.Id, Code = w.Code, Name = w.Name, Location = w.Location, Description = w.Description, IsActive = w.IsActive },
+            [nameof(WarehouseDialog.IsEditMode)] = true
+        });
+        if (!(await dialog.Result).Canceled)
+        {
+            await LoadWarehousesAsync();
+            Snackbar.Add("تم تعديل المخزن بنجاح ✓", Severity.Success);
+        }
+    }
+
+    private async Task DeleteWarehouseAsync(int id)
+    {
+        var w = warehouses.FirstOrDefault(x => x.Id == id);
+        if (w == null) return;
+
+        if (await DialogService.ShowMessageBox("حذف المخزن", $"هل أنت متأكد من حذف **{w.Name}**؟", yesText: "نعم، احذف", cancelText: "إلغاء") == true)
+        {
+            try
+            {
+                if (await deleteWarehouseUseCase.ExecuteAsync(id))
+                {
+                    await LoadWarehousesAsync();
+                    Snackbar.Add("تم حذف المخزن", Severity.Info);
+                }
+            }
+            catch (Exception ex) { Snackbar.Add($"خطأ: {ex.Message}", Severity.Error); }
+        }
+    }
+}

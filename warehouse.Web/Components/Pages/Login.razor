@@ -1,0 +1,166 @@
+@page "/login"
+
+@inject AuthenticationStateProvider AuthStateProvider
+@attribute [AllowAnonymous]
+@layout Components.Layout.AuthLayout
+@inject LoginUseCase LoginUseCase
+@inject NavigationManager Navigation
+@inject ISnackbar Snackbar
+@using System.Security.Claims
+
+<div class="login-card">
+    <div class="login-card-header">
+        <MudText Typo="Typo.h5" Class="fw-bold" Style="color:#e2e8f0;">تسجيل الدخول</MudText>
+        <MudText Typo="Typo.body2" Style="color:#64748b; margin-top:4px;">أدخل بياناتك للوصول إلى النظام</MudText>
+    </div>
+
+    <MudForm @ref="form" @bind-IsValid="isValid" Model="@model" ValidationDelay="0" Class="mt-4">
+
+        <div class="login-field">
+            <MudTextField T="string"
+                          @bind-Value="model.Username"
+                          Label="اسم المستخدم"
+                          Variant="Variant.Outlined"
+                          Margin="Margin.Dense"
+                          Required="true"
+                          Immediate="true"
+                          Adornment="Adornment.End"
+                          AdornmentIcon="@Icons.Material.Rounded.Person"
+                          For="@(() => model.Username)"
+                          Class="login-input" />
+        </div>
+
+        <div class="login-field mt-3">
+            <MudTextField T="string"
+                          @bind-Value="model.Password"
+                          Label="كلمة المرور"
+                          Variant="Variant.Outlined"
+                          Margin="Margin.Dense"
+                          InputType="@passwordInputType"
+                          Adornment="Adornment.End"
+                          AdornmentIcon="@(showPassword ? Icons.Material.Rounded.Visibility : Icons.Material.Rounded.VisibilityOff)"
+                          AdornmentOnClick="TogglePasswordVisibility"
+                          Required="true"
+                          For="@(() => model.Password)"
+                          Class="login-input" />
+        </div>
+
+        <MudButton Variant="Variant.Filled"
+                   Color="Color.Primary"
+                   Size="Size.Large"
+                   FullWidth="true"
+                   Class="login-btn mt-5"
+                   OnClick="HandleLoginAsync"
+                   Disabled="@isLoading">
+            @if (isLoading)
+            {
+                <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="me-2" Style="color:white;" />
+                <span>جاري تسجيل الدخول...</span>
+            }
+            else
+            {
+                <MudIcon Icon="@Icons.Material.Rounded.Login" Class="me-2" Size="Size.Small" />
+                <span>دخول</span>
+            }
+        </MudButton>
+
+    </MudForm>
+</div>
+
+<style>
+    .login-card {
+        background: rgba(30, 30, 46, 0.85);
+        backdrop-filter: blur(20px) saturate(160%);
+        border: 1px solid rgba(255,255,255,0.08);
+        border-radius: 20px;
+        padding: 32px;
+        box-shadow: 0 24px 60px rgba(0,0,0,0.4), 0 0 0 1px rgba(99,102,241,0.1);
+    }
+
+    .login-card-header {
+        text-align: center;
+        margin-bottom: 4px;
+    }
+
+    .login-input .mud-input-outlined .mud-input-outlined-border {
+        border-color: rgba(255,255,255,0.12) !important;
+        border-radius: 10px !important;
+    }
+
+    .login-btn {
+        border-radius: 10px !important;
+        padding: 12px !important;
+        font-size: 1rem !important;
+        background: linear-gradient(135deg, #6366f1, #8b5cf6) !important;
+        box-shadow: 0 8px 24px rgba(99,102,241,0.35) !important;
+        transition: all 0.2s ease !important;
+    }
+
+    .login-btn:hover:not(:disabled) {
+        transform: translateY(-1px);
+        box-shadow: 0 12px 30px rgba(99,102,241,0.45) !important;
+    }
+</style>
+
+@code {
+    private Warehouse.Application.Contracts.User.LoginRequest model = new();
+
+    private MudForm? form;
+    private bool isValid;
+    private bool isLoading = false;
+    private bool showPassword = false;
+    private InputType passwordInputType = InputType.Password;
+
+    private void TogglePasswordVisibility()
+    {
+        showPassword = !showPassword;
+        passwordInputType = showPassword ? InputType.Text : InputType.Password;
+    }
+
+    private async Task HandleLoginAsync()
+    {
+        if (form == null || !isValid) return;
+
+        isLoading = true;
+        StateHasChanged();
+
+        try
+        {
+            var response = await LoginUseCase.ExecuteAsync(model);
+
+            if (response.Success)
+            {
+                var userId = response.User?.Id.ToString() ?? model.Username;
+                var claims = new List<Claim>
+                {
+                    new Claim(ClaimTypes.NameIdentifier, userId),
+                    new Claim(ClaimTypes.Name, model.Username)
+                };
+
+                var identity = new ClaimsIdentity(claims, "Cookies");
+                var user = new ClaimsPrincipal(identity);
+
+                if (AuthStateProvider is CustomAuthStateProvider customAuthStateProvider)
+                    customAuthStateProvider.NotifyUserAuthentication(user);
+
+                Snackbar.Add("مرحباً! تم تسجيل الدخول بنجاح", Severity.Success);
+                await Task.Delay(400);
+                Navigation.NavigateTo("/");
+            }
+            else
+            {
+                Snackbar.Add(response.Message, Severity.Error);
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add("حدث خطأ أثناء تسجيل الدخول", Severity.Error);
+            Console.WriteLine(ex.Message);
+        }
+        finally
+        {
+            isLoading = false;
+            StateHasChanged();
+        }
+    }
+}

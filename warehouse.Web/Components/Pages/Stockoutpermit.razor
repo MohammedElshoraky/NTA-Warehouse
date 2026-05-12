@@ -1,0 +1,824 @@
+﻿@page "/stock-out-permit"
+@page "/stock-out-permit/{Id:long}"
+@attribute [Authorize]
+@* //ازن صرف *@
+
+@using Warehouse.Application.UseCases.Item
+@using Warehouse.Application.UseCases.Warehouse
+@using Warehouse.Application.UseCases.Unit
+@using Warehouse.Application.UseCases.StockMovement
+@using Warehouse.Application.UseCases.StockMovementType
+@using Warehouse.Application.Contracts.StockMovement
+
+@inject GetAllItemsUseCase getAllItemsUseCase
+@inject GetAllWarehousesUseCase getAllWarehousesUseCase
+@inject GetAllUnitsUseCase getAllUnitsUseCase
+@inject GetAllStockMovementTypesUseCase getAllStockMovementTypesUseCase
+@inject CreateStockMovementUseCase createStockMovementUseCase
+@inject GetStockMovementByIdUseCase getStockMovementByIdUseCase
+@inject ISnackbar Snackbar
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
+
+<PageTitle>طلب وإذن صرف</PageTitle>
+
+<style>
+    .out-permit-container {
+        direction: rtl;
+        font-family: 'Cairo', 'Segoe UI', sans-serif;
+    }
+
+    .out-permit-header-box {
+        border: 2px solid #b71c1c;
+        border-radius: 8px;
+        background: linear-gradient(135deg, #ffebee 0%, #ffffff 100%);
+    }
+
+    .out-permit-title {
+        background: linear-gradient(90deg, #b71c1c 0%, #d32f2f 100%);
+        color: white;
+        border-radius: 6px 6px 0 0;
+        padding: 10px 20px;
+        text-align: center;
+        font-size: 1.4rem;
+        font-weight: bold;
+        letter-spacing: 1px;
+    }
+
+    .out-permit-form-number {
+        font-size: 0.8rem;
+        color: #546e7a;
+        text-align: left;
+        padding: 4px 12px;
+        background: #eceff1;
+        border-radius: 0 0 4px 4px;
+    }
+
+    .out-lines-table th {
+        background: #b71c1c !important;
+        color: white !important;
+        font-weight: 600;
+        font-size: 0.78rem;
+        text-align: center;
+        padding: 10px 4px;
+        white-space: nowrap;
+    }
+
+    .out-lines-table td {
+        padding: 4px 4px;
+        text-align: center;
+        vertical-align: middle;
+        font-size: 0.82rem;
+    }
+
+    .out-lines-table tr:nth-child(even) td {
+        background-color: #fce4ec;
+    }
+
+    .out-lines-table tr:hover td {
+        background-color: #ffcdd2;
+    }
+
+    .out-total-row td {
+        background-color: #ffcdd2 !important;
+        font-weight: bold;
+        border-top: 2px solid #b71c1c;
+    }
+
+    .requester-type-box {
+        border: 1px solid #ef9a9a;
+        border-radius: 8px;
+        padding: 10px 14px;
+        background: #fff8f8;
+    }
+
+    .signature-box-out {
+        border: 1px solid #ef9a9a;
+        border-radius: 6px;
+        padding: 12px;
+        text-align: center;
+        min-height: 80px;
+        background: #fff8f8;
+    }
+
+    .signature-title-out {
+        font-weight: 600;
+        color: #b71c1c;
+        font-size: 0.85rem;
+        margin-bottom: 8px;
+    }
+
+    .notes-footer-out {
+        background: #fff9c4;
+        border: 1px solid #f9a825;
+        border-radius: 6px;
+        padding: 10px 14px;
+        font-size: 0.8rem;
+        color: #5d4037;
+        direction: rtl;
+    }
+
+    .qty-requested { color: #1565c0; font-weight: 600; }
+    .qty-approved  { color: #2e7d32; font-weight: 600; }
+    .qty-dispensed { color: #b71c1c; font-weight: 600; }
+
+    @@media print {
+        .no-print { display: none !important; }
+        .mud-paper { box-shadow: none !important; }
+        body { background: white !important; }
+        .out-permit-header-box { border: 2px solid #000 !important; }
+        .out-permit-title { background: #000 !important; -webkit-print-color-adjust: exact; }
+    }
+</style>
+
+<MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="mt-4 out-permit-container">
+
+    <!-- Toolbar -->
+    <MudPaper Elevation="2" Class="pa-3 mb-4 no-print" Style="border-radius:8px;">
+        <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween">
+            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                <MudIcon Icon="@Icons.Material.Filled.Output" Color="Color.Error" Size="Size.Large" />
+                <MudText Typo="Typo.h5" Style="color:#b71c1c; font-weight:700;">طلب وإذن صرف</MudText>
+                @if (!string.IsNullOrEmpty(model.MovementNo))
+                {
+                    <MudChip T="string" Color="Color.Error" Size="Size.Small">@model.MovementNo</MudChip>
+                }
+                @if (isPosted)
+                {
+                    <MudChip T="string" Color="Color.Success" Icon="@Icons.Material.Filled.CheckCircle" Size="Size.Small">مُرحَّل</MudChip>
+                }
+            </MudStack>
+            <MudStack Row="true" Spacing="2">
+                <MudButton Variant="Variant.Outlined"
+                           Color="Color.Default"
+                           StartIcon="@Icons.Material.Filled.ArrowBack"
+                           OnClick="GoBack"
+                           Class="no-print">
+                    رجوع
+                </MudButton>
+
+                <MudButton Variant="Variant.Outlined"
+                           Color="Color.Info"
+                           StartIcon="@Icons.Material.Filled.Print"
+                           OnClick="PrintPermit"
+                           Class="no-print">
+                    طباعة
+                </MudButton>
+                <MudButton Variant="Variant.Outlined"
+                           Color="Color.Warning"
+                           StartIcon="@Icons.Material.Filled.Refresh"
+                           OnClick="ResetForm"
+                           Disabled="@isPosted"
+                           Class="no-print">
+                    تفريغ
+                </MudButton>
+                <MudButton Variant="Variant.Filled"
+                           Color="Color.Error"
+                           StartIcon="@Icons.Material.Filled.Save"
+                           OnClick="SavePermit"
+                           Disabled="@(isPosted || isSaving || isLoading)"
+                           Class="no-print">
+                    @if (isSaving)
+                    {
+                        <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
+                        <span>جاري الحفظ...</span>
+                    }
+                    else
+                    {
+                        <span>حفظ الإذن</span>
+                    }
+                </MudButton>
+            </MudStack>
+        </MudStack>
+    </MudPaper>
+
+    @if (isLoading)
+    {
+        <MudStack AlignItems="AlignItems.Center" Justify="Justify.Center" Style="min-height:300px;">
+            <MudProgressCircular Indeterminate="true" Color="Color.Error" Size="Size.Large" />
+            <MudText>جاري التحميل...</MudText>
+        </MudStack>
+    }
+    else
+    {
+        <MudPaper Elevation="4" Class="pa-4" Style="border-radius:10px;">
+
+            <!-- Title -->
+            <div class="out-permit-header-box mb-4">
+                <div class="out-permit-title">
+                    <MudIcon Icon="@Icons.Material.Filled.Output" Style="vertical-align:middle; margin-left:8px;" />
+                    طلب وإذن صرف
+                </div>
+                <div class="out-permit-form-number">نموذج (٢) مخازن حكومة</div>
+            </div>
+
+            <!-- Header Row 1: Entity + Type checkboxes -->
+            <MudGrid Spacing="2" Class="mb-2">
+
+                <MudItem xs="12" sm="5">
+                    <MudTextField @bind-Value="entityName"
+                                  Label="اسم الجهة"
+                                  Variant="Variant.Outlined"
+                                  Dense="true"
+                                  Disabled="@isPosted"
+                                  Adornment="Adornment.Start"
+                                  AdornmentIcon="@Icons.Material.Filled.Business" />
+                </MudItem>
+
+                <!-- Beneficiary type checkboxes -->
+                <MudItem xs="12" sm="4">
+                    <div class="requester-type-box">
+                        <MudText Typo="Typo.caption" Style="color:#b71c1c; font-weight:600;">نوع المستفيد</MudText>
+                        <MudRadioGroup T="string" @bind-Value="beneficiaryType">
+                            <MudStack Row="true" Spacing="2">
+                                <MudRadio T="string" Value="@("مستديم")" Color="Color.Error" Disabled="@isPosted">مستديم</MudRadio>
+                                <MudRadio T="string" Value="@("مستهلك")" Color="Color.Error" Disabled="@isPosted">مستهلك</MudRadio>
+                            </MudStack>
+                        </MudRadioGroup>
+                    </div>
+                </MudItem>
+
+                <MudItem xs="12" sm="3">
+                    <MudTextField @bind-Value="model.MovementNo"
+                                  Label="رقم الإذن"
+                                  Variant="Variant.Outlined"
+                                  Dense="true"
+                                  ReadOnly="true"
+                                  Adornment="Adornment.Start"
+                                  AdornmentIcon="@Icons.Material.Filled.Tag" />
+                </MudItem>
+
+                <!-- Row 2 -->
+                <MudItem xs="12" sm="4">
+                    <MudSelect T="int?" @bind-Value="model.FromWarehouseId"
+                               Label="مخزن رقم (من)"
+                               Variant="Variant.Outlined"
+                               Dense="true"
+                               Disabled="@isPosted"
+                               AnchorOrigin="Origin.BottomCenter"
+                               Adornment="Adornment.Start"
+                               AdornmentIcon="@Icons.Material.Filled.Warehouse">
+                        @foreach (var wh in warehouses)
+                        {
+                            <MudSelectItem T="int?" Value="@((int?)wh.Id)">@wh.Name</MudSelectItem>
+                        }
+                    </MudSelect>
+                </MudItem>
+
+                <MudItem xs="12" sm="4">
+                    <MudDatePicker @bind-Date="requestDate"
+                                   Label="تاريخ الطلب"
+                                   Variant="Variant.Outlined"
+                                   Dense="true"
+                                   Disabled="@isPosted"
+                                   DateFormat="dd/MM/yyyy"
+                                   Editable="true" />
+                </MudItem>
+
+                <MudItem xs="12" sm="4">
+                    <MudDatePicker @bind-Date="movementDate"
+                                   Label="التاريخ (الإذن)"
+                                   Variant="Variant.Outlined"
+                                   Dense="true"
+                                   Disabled="@isPosted"
+                                   DateFormat="dd/MM/yyyy"
+                                   Editable="true" />
+                </MudItem>
+
+                <!-- Row 3: Requester -->
+                <MudItem xs="12" sm="6">
+                    <MudTextField @bind-Value="requesterName"
+                                  Label="اسم الطالب"
+                                  Variant="Variant.Outlined"
+                                  Dense="true"
+                                  Disabled="@isPosted"
+                                  Adornment="Adornment.Start"
+                                  AdornmentIcon="@Icons.Material.Filled.Person" />
+                </MudItem>
+
+                <MudItem xs="12" sm="3">
+                    <MudRadioGroup T="string" @bind-Value="requesterType">
+                        <MudStack Row="true" Spacing="1">
+                            <MudRadio T="string" Value="@("المخزن")" Color="Color.Error" Disabled="@isPosted">المخزن</MudRadio>
+                            <MudRadio T="string" Value="@("الإدارة")" Color="Color.Error" Disabled="@isPosted">الإدارة</MudRadio>
+                            <MudRadio T="string" Value="@("العامل")" Color="Color.Error" Disabled="@isPosted">العامل</MudRadio>
+                        </MudStack>
+                    </MudRadioGroup>
+                </MudItem>
+
+                <MudItem xs="12" sm="3">
+                    <MudTextField @bind-Value="voucherNo"
+                                  Label="سند الصرف رقم"
+                                  Variant="Variant.Outlined"
+                                  Dense="true"
+                                  Disabled="@isPosted"
+                                  Adornment="Adornment.Start"
+                                  AdornmentIcon="@Icons.Material.Filled.Receipt" />
+                </MudItem>
+
+                <!-- Row 4: Movement type + Notes -->
+                <MudItem xs="12" sm="4">
+                    <MudSelect T="int" @bind-Value="model.MovementTypeId"
+                               Label="نوع الحركة"
+                               Variant="Variant.Outlined"
+                               Dense="true"
+                               Disabled="@isPosted"
+                               AnchorOrigin="Origin.BottomCenter">
+                        @foreach (var mt in outMovementTypes)
+                        {
+                            <MudSelectItem T="int" Value="@mt.Id">@mt.Name</MudSelectItem>
+                        }
+                    </MudSelect>
+                </MudItem>
+
+                <MudItem xs="12" sm="8">
+                    <MudTextField @bind-Value="model.Notes"
+                                  Label="ملاحظات"
+                                  Variant="Variant.Outlined"
+                                  Dense="true"
+                                  Disabled="@isPosted" />
+                </MudItem>
+            </MudGrid>
+
+            <MudDivider Class="mb-3" />
+
+            <!-- Lines Table Header -->
+            <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="mb-2">
+                <MudText Typo="Typo.subtitle1" Style="color:#b71c1c; font-weight:700;">
+                    <MudIcon Icon="@Icons.Material.Filled.TableRows" Style="vertical-align:middle; margin-left:6px;" />
+                    الأصناف
+                </MudText>
+                @if (!isPosted)
+                {
+                    <MudButton Variant="Variant.Filled"
+                               Color="Color.Error"
+                               Size="Size.Small"
+                               StartIcon="@Icons.Material.Filled.Add"
+                               OnClick="AddLine"
+                               Class="no-print">
+                        إضافة صنف
+                    </MudButton>
+                }
+            </MudStack>
+
+            <!-- Lines Table -->
+            <div style="overflow-x:auto;">
+                <table class="out-lines-table" style="width:100%; border-collapse:collapse; border:1px solid #ef9a9a;">
+                    <thead>
+                        <tr>
+                            <th style="width:40px;">#</th>
+                            <th style="min-width:70px;">رقم الصنف</th>
+                            <th style="min-width:170px;">اسم الصنف</th>
+                            <th style="min-width:100px;">الوحدة</th>
+                            <th style="min-width:100px; background:#1565c0 !important;">الكمية المطلوبة</th>
+                            <th style="min-width:100px; background:#2e7d32 !important;">الكمية المصرح بها</th>
+                            <th style="min-width:100px; background:#b71c1c !important;">الكمية المصروفة</th>
+                            <th style="min-width:110px;">حالة الصنف **</th>
+                            <th style="min-width:100px;">سعر الوحدة</th>
+                            <th style="min-width:100px;">القيمة</th>
+                            <th style="min-width:130px;">ملاحظات</th>
+                            @if (!isPosted)
+                            {
+                                <th style="width:60px;" class="no-print">حذف</th>
+                            }
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @for (int i = 0; i < lines.Count; i++)
+                        {
+                            var line = lines[i];
+                            var idx = i;
+                            <tr>
+                                <td style="font-weight:600; color:#546e7a;">@(i + 1)</td>
+                                <td>
+                                    <MudText Typo="Typo.caption" Style="color:#546e7a;">
+                                        @(items.FirstOrDefault(x => x.Id == line.ItemId)?.Code ?? "-")
+                                    </MudText>
+                                </td>
+                                <td>
+                                    <MudSelect T="int"
+                                               Value="@line.ItemId"
+                                               ValueChanged="@((val) => OnItemChanged(idx, val))"
+                                               Dense="true"
+                                               Margin="Margin.Dense"
+                                               Variant="Variant.Text"
+                                               Disabled="@isPosted"
+                                               Style="min-width:150px;">
+                                        @foreach (var item in items)
+                                        {
+                                            <MudSelectItem T="int" Value="@item.Id">@item.Name</MudSelectItem>
+                                        }
+                                    </MudSelect>
+                                </td>
+                                <td>
+                                    <MudSelect T="int"
+                                               @bind-Value="line.UnitId"
+                                               Dense="true"
+                                               Margin="Margin.Dense"
+                                               Variant="Variant.Text"
+                                               Disabled="@isPosted"
+                                               Style="min-width:90px;">
+                                        @foreach (var unit in units)
+                                        {
+                                            <MudSelectItem T="int" Value="@unit.Id">@unit.Name</MudSelectItem>
+                                        }
+                                    </MudSelect>
+                                </td>
+                                <!-- Qty Requested -->
+                                <td style="background:#e3f2fd;">
+                                    <MudNumericField T="decimal"
+                                                     @bind-Value="line.RequestedQty"
+                                                     Dense="true"
+                                                     Margin="Margin.Dense"
+                                                     Variant="Variant.Text"
+                                                     Disabled="@isPosted"
+                                                     Min="0"
+                                                     Class="qty-requested"
+                                                     Style="width:85px; text-align:center;" />
+                                </td>
+                                <!-- Qty Approved -->
+                                <td style="background:#e8f5e9;">
+                                    <MudNumericField T="decimal"
+                                                     @bind-Value="line.ApprovedQty"
+                                                     Dense="true"
+                                                     Margin="Margin.Dense"
+                                                     Variant="Variant.Text"
+                                                     Disabled="@isPosted"
+                                                     Min="0"
+                                                     Class="qty-approved"
+                                                     Style="width:85px; text-align:center;" />
+                                </td>
+                                <!-- Qty Dispensed = actual Quantity -->
+                                <td style="background:#ffebee;">
+                                    <MudNumericField T="decimal"
+                                                     @bind-Value="line.Quantity"
+                                                     Dense="true"
+                                                     Margin="Margin.Dense"
+                                                     Variant="Variant.Text"
+                                                     Disabled="@isPosted"
+                                                     Min="0"
+                                                     Class="qty-dispensed"
+                                                     Style="width:85px; text-align:center;" />
+                                </td>
+                                <td>
+                                    <MudSelect T="string"
+                                               @bind-Value="line.ItemCondition"
+                                               Dense="true"
+                                               Margin="Margin.Dense"
+                                               Variant="Variant.Text"
+                                               Disabled="@isPosted"
+                                               Style="min-width:115px;">
+                                        <MudSelectItem T="string" Value="@("جديد")">جديد</MudSelectItem>
+                                        <MudSelectItem T="string" Value="@("مستعمل")">مستعمل</MudSelectItem>
+                                        <MudSelectItem T="string" Value="@("قابل للإصلاح")">قابل للإصلاح</MudSelectItem>
+                                        <MudSelectItem T="string" Value="@("كهنة أو خردة")">كهنة أو خردة</MudSelectItem>
+                                    </MudSelect>
+                                </td>
+                                <td>
+                                    <MudNumericField T="decimal?"
+                                                     @bind-Value="line.UnitCost"
+                                                     Dense="true"
+                                                     Margin="Margin.Dense"
+                                                     Variant="Variant.Text"
+                                                     Disabled="@isPosted"
+                                                     Min="0"
+                                                     Format="N2"
+                                                     Style="width:90px; text-align:center;" />
+                                </td>
+                                <td>
+                                    <MudText Typo="Typo.body2" Style="font-weight:600; color:#b71c1c;">
+                                        @((line.Quantity * (line.UnitCost ?? 0)).ToString("N2"))
+                                    </MudText>
+                                </td>
+                                <td>
+                                    <MudTextField @bind-Value="line.Notes"
+                                                  Dense="true"
+                                                  Margin="Margin.Dense"
+                                                  Variant="Variant.Text"
+                                                  Disabled="@isPosted"
+                                                  Style="width:120px;" />
+                                </td>
+                                @if (!isPosted)
+                                {
+                                    <td class="no-print">
+                                        <MudIconButton Icon="@Icons.Material.Filled.DeleteOutline"
+                                                       Color="Color.Error"
+                                                       Size="Size.Small"
+                                                       OnClick="() => RemoveLine(idx)" />
+                                    </td>
+                                }
+                            </tr>
+                        }
+
+                        @if (!lines.Any())
+                        {
+                            <tr>
+                                <td colspan="12" style="text-align:center; padding:20px; color:#90a4ae;">
+                                    لا توجد أصناف - اضغط "إضافة صنف" لإضافة سطر جديد
+                                </td>
+                            </tr>
+                        }
+
+                        <!-- Totals -->
+                        @if (lines.Any())
+                        {
+                            <tr class="out-total-row">
+                                <td colspan="4" style="text-align:right; padding-right:12px; color:#b71c1c;">الإجمالي</td>
+                                <td class="qty-requested">@lines.Sum(l => l.RequestedQty).ToString("N2")</td>
+                                <td class="qty-approved">@lines.Sum(l => l.ApprovedQty).ToString("N2")</td>
+                                <td class="qty-dispensed">@lines.Sum(l => l.Quantity).ToString("N2")</td>
+                                <td></td>
+                                <td></td>
+                                <td style="color:#b71c1c;">@lines.Sum(l => l.Quantity * (l.UnitCost ?? 0)).ToString("N2")</td>
+                                <td colspan="@(isPosted ? 1 : 2)"></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            <MudDivider Class="my-3" />
+
+            <!-- Signatures Section -->
+            <MudGrid Spacing="2">
+                <!-- Row 1 Signatures -->
+                <MudItem xs="12" sm="4">
+                    <div class="signature-box-out">
+                        <div class="signature-title-out">يُصرح بالصرف – مدير المخازن</div>
+                        <MudTextField @bind-Value="warehouseManagerName"
+                                      Placeholder="الاسم"
+                                      Variant="Variant.Text"
+                                      Dense="true"
+                                      Disabled="@isPosted"
+                                      Style="text-align:center;" />
+                    </div>
+                </MudItem>
+                <MudItem xs="12" sm="4">
+                    <div class="signature-box-out">
+                        <div class="signature-title-out">تم الصرف – كاتب الشعب / أمين المخزن</div>
+                        <MudTextField @bind-Value="clerkAndKeeperName"
+                                      Placeholder="الاسم"
+                                      Variant="Variant.Text"
+                                      Dense="true"
+                                      Disabled="@isPosted"
+                                      Style="text-align:center;" />
+                    </div>
+                </MudItem>
+                <MudItem xs="12" sm="4">
+                    <div class="signature-box-out">
+                        <div class="signature-title-out">توقيع الطالب</div>
+                        <div style="min-height:40px;"></div>
+                    </div>
+                </MudItem>
+
+                <!-- Row 2 Signatures -->
+                <MudItem xs="12" sm="6">
+                    <div class="signature-box-out">
+                        <div class="signature-title-out">توقيع المستلم</div>
+                        <div style="min-height:40px;"></div>
+                    </div>
+                </MudItem>
+                <MudItem xs="12" sm="6">
+                    <div class="signature-box-out">
+                        <div class="signature-title-out">ملاحظات الصرف</div>
+                        <MudTextField @bind-Value="dispenseNotes"
+                                      Placeholder="أي ملاحظات خاصة بعملية الصرف"
+                                      Variant="Variant.Text"
+                                      Dense="true"
+                                      Lines="2"
+                                      Disabled="@isPosted" />
+                    </div>
+                </MudItem>
+            </MudGrid>
+
+            <!-- Footer Notes -->
+            <div class="notes-footer-out mt-3">
+                <MudText Typo="Typo.caption">
+                    * كشف العجز – سند خصم أصناف فاقدة أو تالفة – محضر بيع – طلب تشغيل – إهدامات ليست النشاط الرئيسي للجهة
+                </MudText>
+                <br />
+                <MudText Typo="Typo.caption">
+                    ** (١) جديد &nbsp;|&nbsp; (٢) مستعمل &nbsp;|&nbsp; (٣) قابل للإصلاح &nbsp;|&nbsp; (٤) كهنة أو خردة
+                </MudText>
+            </div>
+
+        </MudPaper>
+    }
+
+</MudContainer>
+
+@code {
+    [Parameter] public long? Id { get; set; }
+
+    // ─── Form header fields ───────────────────────────────────────────
+    private string entityName = string.Empty;
+    private string beneficiaryType = "مستهلك";
+    private string requesterName = string.Empty;
+    private string requesterType = "الإدارة";
+    private string voucherNo = string.Empty;
+    private DateTime? movementDate = DateTime.Today;
+    private DateTime? requestDate = DateTime.Today;
+    private string warehouseManagerName = string.Empty;
+    private string clerkAndKeeperName = string.Empty;
+    private string dispenseNotes = string.Empty;
+
+    // ─── State ────────────────────────────────────────────────────────
+    private bool isLoading = true;
+    private bool isSaving = false;
+    private bool isPosted = false;
+
+    // ─── Lookup data ──────────────────────────────────────────────────
+    private List<ItemDto> items = new();
+    private List<WarehouseDto> warehouses = new();
+    private List<UnitDto> units = new();
+    private List<StockMovementTypeDto> outMovementTypes = new();
+
+    // ─── Main model ───────────────────────────────────────────────────
+    private CreateStockMovementRequest model = new()
+    {
+        MovementDate = DateTime.Today,
+        Lines = new()
+    };
+
+    // ─── Lines ────────────────────────────────────────────────────────
+    private List<StockOutLineModel> lines = new();
+
+    // ─────────────────────────────────────────────────────────────────
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            isLoading = true;
+
+            var itemsTask =await getAllItemsUseCase.ExecuteAsync();
+            var warehousesTask = await getAllWarehousesUseCase.ExecuteAsync();
+            var unitsTask = await getAllUnitsUseCase.ExecuteAsync();
+            var typesTask = await getAllStockMovementTypesUseCase.ExecuteAsync();
+
+         
+
+            items = itemsTask.ToList();
+            warehouses = warehousesTask.ToList();
+            units = unitsTask.ToList();
+            // Filter OUT movement types (Direction = 2)
+            outMovementTypes = typesTask.Where(t => t.Direction == 2).ToList();
+
+            if (outMovementTypes.Any())
+                model.MovementTypeId = outMovementTypes.First().Id;
+
+            model.MovementNo = await createStockMovementUseCase.GenerateMovementNumberAsync();
+
+            if (Id.HasValue && Id.Value > 0)
+                await LoadExistingPermit(Id.Value);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"خطأ في التحميل: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private async Task LoadExistingPermit(long id)
+    {
+        var dto = await getStockMovementByIdUseCase.ExecuteAsync(id);
+        if (dto == null) return;
+
+        model.MovementNo = dto.MovementNo;
+        model.MovementTypeId = dto.MovementTypeId;
+        model.FromWarehouseId = dto.FromWarehouseId;
+        model.Notes = dto.Notes;
+        movementDate = dto.MovementDate;
+        isPosted = dto.IsPosted;
+
+        lines = dto.Lines?.Select(l => new StockOutLineModel
+        {
+            ItemId = l.ItemId,
+            UnitId = l.UnitId,
+            Quantity = l.Quantity,
+            RequestedQty = l.Quantity,
+            ApprovedQty = l.Quantity,
+            UnitCost = l.UnitCost,
+            Notes = l.Notes
+        }).ToList() ?? new();
+    }
+
+    private void AddLine()
+    {
+        lines.Add(new StockOutLineModel
+        {
+            ItemId = items.FirstOrDefault()?.Id ?? 0,
+            UnitId = units.FirstOrDefault()?.Id ?? 0,
+            RequestedQty = 1,
+            ApprovedQty = 1,
+            Quantity = 1,
+            ItemCondition = "مستعمل"
+        });
+    }
+
+    private void RemoveLine(int index)
+    {
+        if (index >= 0 && index < lines.Count)
+            lines.RemoveAt(index);
+    }
+
+    private void OnItemChanged(int lineIndex, int itemId)
+    {
+        lines[lineIndex].ItemId = itemId;
+        var item = items.FirstOrDefault(x => x.Id == itemId);
+        if (item != null && item.UnitId > 0)
+            lines[lineIndex].UnitId = item.UnitId;
+    }
+
+    private async Task SavePermit()
+    {
+        if (!lines.Any())
+        {
+            Snackbar.Add("يجب إضافة صنف واحد على الأقل", Severity.Warning);
+            return;
+        }
+
+        if (!model.FromWarehouseId.HasValue)
+        {
+            Snackbar.Add("يجب تحديد المخزن المصدر", Severity.Warning);
+            return;
+        }
+
+        isSaving = true;
+        try
+        {
+            model.MovementDate = movementDate ?? DateTime.Today;
+            model.ReferenceNo = voucherNo;
+            model.Lines = lines.Select(l => new StockMovementLineRequest
+            {
+                ItemId = l.ItemId,
+                UnitId = l.UnitId,
+                Quantity = l.Quantity,   // الكمية المصروفة فعلاً
+                UnitCost = l.UnitCost,
+                Notes = l.Notes
+            }).ToList();
+
+            var result = await createStockMovementUseCase.ExecuteWithValidationAsync(model);
+
+            if (result.Success)
+            {
+                Snackbar.Add($"تم حفظ إذن الصرف بنجاح - رقم: {result.MovementNo}", Severity.Success);
+                model.MovementNo = await createStockMovementUseCase.GenerateMovementNumberAsync();
+            }
+            else
+            {
+                var errors = string.Join("\n", result.Errors);
+                Snackbar.Add($"فشل الحفظ: {result.Message}\n{errors}", Severity.Error);
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"خطأ: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            isSaving = false;
+        }
+    }
+
+    private void ResetForm()
+    {
+        lines.Clear();
+        entityName = string.Empty;
+        beneficiaryType = "مستهلك";
+        requesterName = string.Empty;
+        requesterType = "الإدارة";
+        voucherNo = string.Empty;
+        movementDate = DateTime.Today;
+        requestDate = DateTime.Today;
+        model.Notes = string.Empty;
+        model.FromWarehouseId = null;
+        warehouseManagerName = string.Empty;
+        clerkAndKeeperName = string.Empty;
+        dispenseNotes = string.Empty;
+    }
+
+    private async Task PrintPermit()
+    {
+        await JS.InvokeVoidAsync("window.print");
+    }
+
+
+
+    private void GoBack() => Navigation.NavigateTo("/stock-movements");
+
+    // ─── Inner models ─────────────────────────────────────────────────
+    public class StockOutLineModel
+    {
+        public int ItemId { get; set; }
+        public int UnitId { get; set; }
+        public decimal RequestedQty { get; set; } = 1;
+        public decimal ApprovedQty { get; set; } = 1;
+        public decimal Quantity { get; set; } = 1;   // المصروفة فعلاً
+        public decimal? UnitCost { get; set; }
+        public string? Notes { get; set; }
+        public string ItemCondition { get; set; } = "مستعمل";
+    }
+}

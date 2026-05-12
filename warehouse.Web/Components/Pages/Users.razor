@@ -1,0 +1,200 @@
+﻿@page "/users"
+@inject GetAllUsersUseCase GetAllUsersUseCase
+@inject CreateUserUseCase CreateUserUseCase
+@inject UpdateUserUseCase UpdateUserUseCase
+@inject DeleteUserUseCase DeleteUserUseCase
+@inject ISnackbar Snackbar
+@inject IDialogService DialogService
+@* @attribute [Authorize] *@
+
+<MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="mt-4">
+
+    <!-- العنوان -->
+    <MudPaper Elevation="4" Class="rounded-lg pa-4 mb-4">
+        <MudText Typo="Typo.h4" Align="Align.Center" GutterBottom="true">
+            إدارة المستخدمين
+        </MudText>
+    </MudPaper>
+
+    <MudPaper Elevation="2" Class="pa-4">
+
+        <MudToolBar Dense="true" Class="mb-4">
+            <MudTextField @bind-Value="searchString"
+                          Placeholder="ابحث بالاسم أو اسم المستخدم أو البريد"
+                          Adornment="Adornment.Start"
+                          AdornmentIcon="@Icons.Material.Filled.Search"
+                          Immediate="true"
+                          Style="width: 420px;"
+                          Class="mr-4" />
+
+            <MudSpacer />
+
+            <MudButton Variant="Variant.Filled"
+                       Color="Color.Primary"
+                       StartIcon="@Icons.Material.Filled.Add"
+                       OnClick="OpenCreateDialog">
+                إضافة مستخدم جديد
+            </MudButton>
+        </MudToolBar>
+
+        <MudTable Items="@users"
+                  Hover="true"
+                  Striped="true"
+                  Dense="true"
+                  Filter="new Func<UserDto, bool>(FilterFunc)"
+                  @ref="table"
+                  Elevation="0">
+
+            <HeaderContent>
+                <MudTh>اسم المستخدم</MudTh>
+                <MudTh>الاسم الكامل</MudTh>
+                <MudTh>البريد الإلكتروني</MudTh>
+                <MudTh>آخر دخول</MudTh>
+                <MudTh>تاريخ الإنشاء</MudTh>
+                <MudTh Style="text-align: center;">الإجراءات</MudTh>
+            </HeaderContent>
+
+            <RowTemplate>
+                <MudTd DataLabel="اسم المستخدم">@context.UserNmame</MudTd>
+                <MudTd DataLabel="الاسم الكامل">@context.FullName</MudTd>
+                <MudTd DataLabel="البريد">@context.Email</MudTd>
+                <MudTd DataLabel="آخر دخول">
+                    @if (context.LastLoginAt.HasValue)
+                    {
+                        @context.LastLoginAt.Value.ToString("yyyy-MM-dd HH:mm")
+                    }
+                    else
+                    {
+                        <MudText Color="Color.Warning">لم يسجل دخول بعد</MudText>
+                    }
+                </MudTd>
+                <MudTd DataLabel="تاريخ الإنشاء">@context.CreatedAt.Value.ToString("yyyy-MM-dd")</MudTd>
+                <MudTd Style="text-align: center;">
+                    <MudIconButton Icon="@Icons.Material.Filled.Edit"
+                                   Color="Color.Info"
+                                   OnClick="() => OpenEditDialog(context)"
+                                   Class="mr-2"
+                                   Title="تعديل" />
+
+                    <MudIconButton Icon="@Icons.Material.Filled.Delete"
+                                   Color="Color.Error"
+                                   OnClick="() => DeleteUserAsync(context.Id)"
+                                   Title="حذف" />
+                </MudTd>
+            </RowTemplate>
+
+            <NoRecordsContent>
+                <MudText Align="Align.Center" Class="my-8">لا توجد مستخدمين متاحة</MudText>
+            </NoRecordsContent>
+
+            <LoadingContent>
+                <MudProgressCircular Indeterminate="true" Color="Color.Primary" />
+            </LoadingContent>
+
+            <PagerContent>
+                <MudTablePager PageSizeOptions="new int[] { 10, 25, 50, 100 }" />
+            </PagerContent>
+        </MudTable>
+    </MudPaper>
+</MudContainer>
+
+@code {
+    private List<UserDto> users = new();
+    private string searchString = string.Empty;
+    private MudTable<UserDto> table = null!;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadUsersAsync();
+    }
+
+    private async Task LoadUsersAsync()
+    {
+        try
+        {
+            users = (await GetAllUsersUseCase.ExecuteAsync()).ToList();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"حدث خطأ أثناء تحميل المستخدمين: {ex.Message}", Severity.Error);
+        }
+        // await table?.ReloadServerDataAsync();
+        StateHasChanged();
+    }
+
+    private bool FilterFunc(UserDto user)
+    {
+        if (string.IsNullOrWhiteSpace(searchString)) return true;
+
+        return user.UserNmame?.Contains(searchString, StringComparison.OrdinalIgnoreCase) == true ||
+               user.FullName?.Contains(searchString, StringComparison.OrdinalIgnoreCase) == true ||
+               user.Email?.Contains(searchString, StringComparison.OrdinalIgnoreCase) == true;
+    }
+
+    // ==================== Dialogs ====================
+
+    private async Task OpenCreateDialog()
+    {
+        var parameters = new DialogParameters
+        {
+            { nameof(UserDialog.User), new UserDto() },
+            { nameof(UserDialog.IsEditMode), false }
+        };
+
+        var dialog = await DialogService.ShowAsync<UserDialog>("إضافة مستخدم جديد", parameters);
+        var result = await dialog.Result;
+
+        if (!result.Canceled)
+        {
+            await LoadUsersAsync();
+            Snackbar.Add("تم إضافة المستخدم بنجاح", Severity.Success);
+        }
+    }
+
+    private async Task OpenEditDialog(UserDto user)
+    {
+        var parameters = new DialogParameters
+        {
+            { nameof(UserDialog.User), user },
+            { nameof(UserDialog.IsEditMode), true }
+        };
+
+        var dialog = await DialogService.ShowAsync<UserDialog>($"تعديل: {user.UserNmame}", parameters);
+        var result = await dialog.Result;
+
+        if (!result.Canceled)
+        {
+            await LoadUsersAsync();
+            Snackbar.Add("تم تعديل المستخدم بنجاح", Severity.Success);
+        }
+    }
+
+    private async Task DeleteUserAsync(int id)
+    {
+        var user = users.FirstOrDefault(u => u.Id == id);
+        if (user == null) return;
+
+        var confirm = await DialogService.ShowMessageBox(
+            "تأكيد الحذف",
+            $"هل أنت متأكد من حذف المستخدم \"{user.UserNmame}\"؟",
+            yesText: "نعم، احذف",
+            cancelText: "إلغاء");
+
+        if (confirm == true)
+        {
+            try
+            {
+                var success = await DeleteUserUseCase.ExecuteAsync(id);
+                if (success)
+                {
+                    await LoadUsersAsync();
+                    Snackbar.Add("تم حذف المستخدم بنجاح", Severity.Success);
+                }
+            }
+            catch (Exception ex)
+            {
+                Snackbar.Add($"حدث خطأ أثناء الحذف: {ex.Message}", Severity.Error);
+            }
+        }
+    }
+}

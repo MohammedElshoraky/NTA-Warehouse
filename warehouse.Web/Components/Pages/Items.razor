@@ -1,0 +1,212 @@
+@page "/items"
+@attribute [Authorize]
+@inject GetAllItemsUseCase getAllItemsUseCase
+@inject DeleteItemUseCase deleteItemUseCase
+@inject ISnackbar Snackbar
+@inject IDialogService DialogService
+
+<div class="page-header-row">
+    <div>
+        <MudText Typo="Typo.h5" Class="fw-bold">الأصناف والمنتجات</MudText>
+        <MudText Typo="Typo.caption" Color="Color.Secondary">إدارة قائمة الأصناف والمنتجات في النظام</MudText>
+    </div>
+    <MudSpacer />
+    <MudButton Variant="Variant.Filled"
+               Color="Color.Primary"
+               StartIcon="@Icons.Material.Rounded.Add"
+               OnClick="OpenCreateDialog"
+               Class="add-btn">
+        إضافة صنف
+    </MudButton>
+</div>
+
+<MudPaper Elevation="2" Class="data-panel">
+    <div class="toolbar-row">
+        <MudTextField @bind-Value="searchString"
+                      Placeholder="ابحث بالرمز أو الاسم أو الباركود..."
+                      Adornment="Adornment.Start"
+                      AdornmentIcon="@Icons.Material.Rounded.Search"
+                      Immediate="true"
+                      Variant="Variant.Outlined"
+                      Margin="Margin.Dense"
+                      Style="max-width:380px;"
+                      Class="search-field" />
+        <MudSpacer />
+        <MudChip T="string" Color="Color.Primary" Variant="Variant.Text" Size="Size.Small" Icon="@Icons.Material.Rounded.Inventory">
+            @items.Count صنف
+        </MudChip>
+    </div>
+
+    <MudTable Items="@items"
+              Hover="true"
+              Striped="false"
+              Dense="false"
+              Filter="new Func<ItemDto, bool>(FilterFunc)"
+              SortLabel="ترتيب حسب"
+              Elevation="0"
+              Class="modern-table"
+              @ref="table">
+        <HeaderContent>
+            <MudTh><MudTableSortLabel SortBy="new Func<ItemDto, object>(x => x.Code)">الرمز</MudTableSortLabel></MudTh>
+            <MudTh><MudTableSortLabel SortBy="new Func<ItemDto, object>(x => x.Name)">الاسم</MudTableSortLabel></MudTh>
+            <MudTh><MudTableSortLabel SortBy="new Func<ItemDto, object>(x => x.Category?.Name ?? string.Empty)">الفئة</MudTableSortLabel></MudTh>
+            <MudTh><MudTableSortLabel SortBy="new Func<ItemDto, object>(x => x.Unit?.Name ?? string.Empty)">الوحدة</MudTableSortLabel></MudTh>
+            <MudTh><MudTableSortLabel SortBy="new Func<ItemDto, object>(x => x.MinQuantity)">الحد الأدنى</MudTableSortLabel></MudTh>
+            <MudTh><MudTableSortLabel SortBy="new Func<ItemDto, object>(x => x.MaxQuantity ?? 0)">الحد الأقصى</MudTableSortLabel></MudTh>
+            <MudTh>متسلسل</MudTh>
+            <MudTh>الحالة</MudTh>
+            <MudTh Style="text-align:center; width:100px;">إجراءات</MudTh>
+        </HeaderContent>
+
+        <RowTemplate>
+            <MudTd DataLabel="الرمز">
+                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary"
+                         Style="font-weight:600; font-family:monospace;">
+                    @context.Code
+                </MudChip>
+            </MudTd>
+            <MudTd DataLabel="الاسم">
+                <MudText Typo="Typo.body2" Class="fw-semibold">@context.Name</MudText>
+            </MudTd>
+            <MudTd DataLabel="الفئة">
+                <MudText Typo="Typo.body2" Color="Color.Secondary">@(context.Category?.Name ?? "—")</MudText>
+            </MudTd>
+            <MudTd DataLabel="الوحدة">
+                <MudText Typo="Typo.body2" Color="Color.Secondary">@(context.Unit?.Name ?? "—")</MudText>
+            </MudTd>
+            <MudTd DataLabel="الحد الأدنى">
+                <MudText Typo="Typo.body2">@context.MinQuantity.ToString("N2")</MudText>
+            </MudTd>
+            <MudTd DataLabel="الحد الأقصى">
+                <MudText Typo="Typo.body2">@(context.MaxQuantity?.ToString("N2") ?? "—")</MudText>
+            </MudTd>
+            <MudTd>
+                <MudChip T="string"
+                         Color="@(context.IsSerialized ? Color.Info : Color.Default)"
+                         Size="Size.Small"
+                         Variant="Variant.Filled">
+                    @(context.IsSerialized ? "نعم" : "لا")
+                </MudChip>
+            </MudTd>
+            <MudTd>
+                <div class="status-badge @(context.IsActive ? "status-active" : "status-inactive")">
+                    <div class="status-dot"></div>
+                    @(context.IsActive ? "نشط" : "معطل")
+                </div>
+            </MudTd>
+            <MudTd Style="text-align:center;">
+                <div class="row-actions">
+                    <MudIconButton Icon="@Icons.Material.Rounded.EditNote"
+                                   Size="Size.Small"
+                                   Color="Color.Primary"
+                                   Variant="Variant.Filled"
+                                   OnClick="() => OpenEditDialog(context.Id)"
+                                   Title="تعديل"
+                                   Class="action-icon-btn" />
+                    <MudIconButton Icon="@Icons.Material.Rounded.DeleteOutline"
+                                   Size="Size.Small"
+                                   Color="Color.Error"
+                                   Variant="Variant.Filled"
+                                   OnClick="() => DeleteItemAsync(context.Id)"
+                                   Title="حذف"
+                                   Class="action-icon-btn" />
+                </div>
+            </MudTd>
+        </RowTemplate>
+
+        <NoRecordsContent>
+            <div class="empty-table-state">
+                <MudIcon Icon="@Icons.Material.Rounded.Inventory2" Size="Size.Large" Color="Color.Secondary" />
+                <MudText Typo="Typo.body1" Color="Color.Secondary" Class="mt-2">لا توجد أصناف للعرض</MudText>
+                <MudText Typo="Typo.caption" Color="Color.Secondary">ابدأ بإضافة صنف جديد</MudText>
+            </div>
+        </NoRecordsContent>
+
+        <LoadingContent>
+            <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+        </LoadingContent>
+
+        <PagerContent>
+            <MudTablePager PageSizeOptions="new int[] { 10, 25, 50, 100 }" RowsPerPageString="صفوف في الصفحة:" />
+        </PagerContent>
+    </MudTable>
+</MudPaper>
+
+@code {
+    private List<ItemDto> items = new();
+    private string searchString = string.Empty;
+    private MudTable<ItemDto> table = null!;
+
+    protected override async Task OnInitializedAsync() => await LoadItemsAsync();
+
+    private async Task LoadItemsAsync()
+    {
+        try
+        {
+            items = (await getAllItemsUseCase.ExecuteAsync()).ToList();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"حدث خطأ أثناء تحميل الأصناف: {ex.Message}", Severity.Error);
+        }
+        await table?.ReloadServerData();
+        StateHasChanged();
+    }
+
+    private bool FilterFunc(ItemDto item) =>
+        string.IsNullOrWhiteSpace(searchString) ||
+        item.Code.Contains(searchString, StringComparison.OrdinalIgnoreCase) ||
+        item.Name.Contains(searchString, StringComparison.OrdinalIgnoreCase) ||
+        (item.Barcode?.Contains(searchString, StringComparison.OrdinalIgnoreCase) ?? false);
+
+    private async Task OpenCreateDialog()
+    {
+        var dialog = await DialogService.ShowAsync<ItemDialog>("إضافة صنف جديد", new DialogParameters
+        {
+            { nameof(ItemDialog.Item), new ItemDto() }
+        });
+        if (!(await dialog.Result).Canceled)
+        {
+            await LoadItemsAsync();
+            Snackbar.Add("تم إضافة الصنف بنجاح ✓", Severity.Success);
+        }
+    }
+
+    private async Task OpenEditDialog(int id)
+    {
+        var item = items.FirstOrDefault(i => i.Id == id);
+        if (item is null) return;
+
+        var dialog = await DialogService.ShowAsync<ItemDialog>($"تعديل: {item.Name}", new DialogParameters
+        {
+            [nameof(ItemDialog.Item)] = item,
+            [nameof(ItemDialog.IsEditMode)] = true
+        });
+        if (!(await dialog.Result).Canceled)
+        {
+            await LoadItemsAsync();
+            Snackbar.Add("تم تعديل الصنف بنجاح ✓", Severity.Success);
+        }
+    }
+
+    private async Task DeleteItemAsync(int id)
+    {
+        var item = items.FirstOrDefault(i => i.Id == id);
+        if (item == null) return;
+
+        if (await DialogService.ShowMessageBox("حذف الصنف",
+            $"هل أنت متأكد من حذف الصنف **{item.Name}**؟", yesText: "نعم، احذف", cancelText: "إلغاء") == true)
+        {
+            try
+            {
+                await deleteItemUseCase.ExecuteAsync(id);
+                await LoadItemsAsync();
+                Snackbar.Add("تم حذف الصنف", Severity.Info);
+            }
+            catch (Exception ex)
+            {
+                Snackbar.Add($"خطأ: {ex.Message}", Severity.Error);
+            }
+        }
+    }
+}

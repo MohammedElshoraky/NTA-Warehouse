@@ -1,0 +1,178 @@
+﻿@inject CreateUserUseCase CreateUserUseCase
+@inject UpdateUserUseCase UpdateUserUseCase
+@inject ISnackbar Snackbar
+
+<MudDialog MaxWidth="MaxWidth.Medium" FullWidth="true">
+    <TitleContent>
+        <MudText Typo="Typo.h6">
+            @(IsEditMode ? "تعديل المستخدم" : "إضافة مستخدم جديد")
+        </MudText>
+    </TitleContent>
+
+    <DialogContent>
+        @if (isLoading)
+        {
+            <MudProgressCircular Indeterminate="true" Color="Color.Primary" Class="d-flex justify-center my-8" />
+        }
+        else
+        {
+            <MudForm @ref="form" @bind-IsValid="@isValid">
+                <MudGrid Spacing="4">
+
+                    <MudItem xs="12" sm="6">
+                        <MudTextField Label="اسم المستخدم *"
+                                      @bind-Value="model.UserNmame"
+                                      Required="true"
+                                      Immediate="true"
+                                      Validation="@(new Func<string?, IEnumerable<string>>(ValidateUsername))" />
+                    </MudItem>
+
+                    <MudItem xs="12" sm="6">
+                        <MudTextField Label="البريد الإلكتروني *"
+                                      @bind-Value="model.Email"
+                                      Required="true"
+                                      Immediate="true"
+                                      InputType="InputType.Email"
+                                      Validation="@(new Func<string?, IEnumerable<string>>(ValidateEmail))" />
+                    </MudItem>
+
+                    <MudItem xs="12" sm="6">
+                        <MudTextField Label="الاسم الكامل"
+                                      @bind-Value="model.FullName"
+                                      Immediate="true" />
+                    </MudItem>
+
+                    @if (!IsEditMode || !string.IsNullOrEmpty(model.Password))
+                    {
+                        <MudItem xs="12" sm="6">
+                            <MudTextField Label="@(IsEditMode ? "كلمة المرور الجديدة" : "كلمة المرور *")"
+                                          @bind-Value="model.Password"
+                                          Required="@(!IsEditMode)"
+                                          InputType="@passwordInput"
+                                          Adornment="Adornment.End"
+                                          AdornmentIcon="@(showPassword? Icons.Material.Filled.VisibilityOff : Icons.Material.Filled.Visibility)"
+                                          AdornmentOnClick="() => showPassword = !showPassword" />
+                        </MudItem>
+                    }
+                </MudGrid>
+            </MudForm>
+        }
+    </DialogContent>
+
+    <DialogActions>
+        <MudButton OnClick="Cancel" Disabled="@isSubmitting">إلغاء</MudButton>
+        <MudButton Variant="Variant.Filled"
+                   Color="Color.Primary"
+                   Disabled="@(isSubmitting || !isValid)"
+                   OnClick="SaveAsync">
+            @if (isSubmitting)
+            {
+                <MudProgressCircular Size="Size.Small"
+                                     Indeterminate="true"
+                                     Class="me-2" />
+                <span>جاري الحفظ...</span>
+            }
+            else
+            {
+                <span>@(IsEditMode ? "تحديث" : "إضافة")</span>
+            }
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance? MudDialog { get; set; }
+
+    [Parameter] public bool IsEditMode { get; set; }
+    [Parameter] public UserDto? User { get; set; }
+
+    private UserDto model = new();
+    private MudForm? form;
+    private bool isValid = true;
+    private bool isLoading = true;
+    private bool isSubmitting = false;
+    private bool showPassword = false;
+    private InputType passwordInput = InputType.Password;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (IsEditMode && User != null)
+        {
+            model = new UserDto
+            {
+                Id = User.Id,
+                UserNmame = User.UserNmame,
+                Email = User.Email,
+                FullName = User.FullName ?? ""
+            };
+        }
+        else
+        {
+            model = new UserDto();
+        }
+
+        isLoading = false;
+    }
+
+    private async Task SaveAsync()
+    {
+        await form!.Validate();
+        if (!isValid) return;
+
+        isSubmitting = true;
+
+        try
+        {
+            if (IsEditMode)
+            {
+                var request = new UpdateUserRequest
+                {
+                    UserNmame = model.UserNmame,
+                    Email = model.Email,
+                    FullName = model.FullName,
+                    Password = model.Password   // لو فاضي مش هيغيره (شوف UseCase)
+                };
+
+                await UpdateUserUseCase.ExecuteAsync(model.Id, request);
+            }
+            else
+            {
+                var request = new CreateUserRequest
+                {
+                    UserNmame = model.UserNmame,
+                    Email = model.Email,
+                    FullName = model.FullName,
+                    Password = model.Password!
+                };
+
+                await CreateUserUseCase.ExecuteAsync(request);
+            }
+
+            MudDialog?.Close(DialogResult.Ok(true));
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        finally
+        {
+            isSubmitting = false;
+        }
+    }
+
+    private void Cancel() => MudDialog?.Cancel();
+
+    // Validations
+    private IEnumerable<string> ValidateUsername(string? username)
+    {
+        if (string.IsNullOrWhiteSpace(username)) yield return "اسم المستخدم مطلوب";
+        if (username?.Length is < 3 or > 50) yield return "يجب أن يكون بين 3 و 50 حرف";
+    }
+
+    private IEnumerable<string> ValidateEmail(string? email)
+    {
+        if (string.IsNullOrWhiteSpace(email)) yield return "البريد الإلكتروني مطلوب";
+        if (!string.IsNullOrEmpty(email) && !email.Contains("@"))
+            yield return "البريد الإلكتروني غير صالح";
+    }
+}

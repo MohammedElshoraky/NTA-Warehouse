@@ -1,0 +1,657 @@
+@page "/reports"
+@attribute [Authorize]
+@using Warehouse.Application.Contracts.Reports
+@using Warehouse.Application.UseCases.Reports
+@inject GetMovementReportUseCase getMovementReportUseCase
+@inject GetTopItemsReportUseCase getTopItemsReportUseCase
+@inject GetLowStockReportUseCase getLowStockReportUseCase
+@inject ISnackbar Snackbar
+@inject IJSRuntime JS
+
+<div class="page-header-row">
+    <div>
+        <MudText Typo="Typo.h5" Class="fw-bold">التقارير والإحصاءات</MudText>
+        <MudText Typo="Typo.caption" Color="Color.Secondary">عرض وتحليل بيانات المخزون والحركات</MudText>
+    </div>
+</div>
+
+<MudPaper Elevation="2" Class="data-panel pa-0" Style="overflow:visible;">
+    <MudTabs Elevation="0"
+             Rounded="false"
+             ApplyEffectsToContainer="true"
+             PanelClass="pa-4"
+             Class="reports-tabs"
+             @bind-ActivePanelIndex="_activeTab">
+
+        <!-- =================== TAB 1: MOVEMENT REPORT =================== -->
+        <MudTabPanel Text="تقرير الحركات" Icon="@Icons.Material.Rounded.SwapHoriz">
+
+            <div class="report-filter-card">
+                <MudText Typo="Typo.subtitle2" Class="fw-bold mb-3" Color="Color.Secondary">
+                    <MudIcon Icon="@Icons.Material.Rounded.FilterList" Size="Size.Small" Class="me-1" />
+                    فلترة التقرير
+                </MudText>
+                <MudGrid Spacing="2">
+                    <MudItem xs="12" sm="4">
+                        <MudTextField @bind-Value="fromDateString"
+                                      Label="من تاريخ"
+                                      InputType="InputType.Date"
+                                      Variant="Variant.Outlined"
+                                      Margin="Margin.Dense" />
+                    </MudItem>
+                    <MudItem xs="12" sm="4">
+                        <MudTextField @bind-Value="toDateString"
+                                      Label="إلى تاريخ"
+                                      InputType="InputType.Date"
+                                      Variant="Variant.Outlined"
+                                      Margin="Margin.Dense" />
+                    </MudItem>
+                    <MudItem xs="12" sm="4">
+                        <MudStack Row Spacing="1">
+                            <MudButton Variant="Variant.Filled"
+                                       Color="Color.Primary"
+                                       FullWidth="true"
+                                       StartIcon="@Icons.Material.Rounded.BarChart"
+                                       OnClick="GenerateMovementReport"
+                                       Disabled="@isLoadingMovement"
+                                       Class="add-btn">
+                                @if (isLoadingMovement)
+                                {
+                                    <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="me-2" />
+                                }
+                                عرض التقرير
+                            </MudButton>
+                        </MudStack>
+                    </MudItem>
+                </MudGrid>
+            </div>
+
+            @if (movementReportResult != null)
+            {
+                <MudGrid Spacing="2" Class="mb-4">
+                    <MudItem xs="12" sm="6" md="3">
+                        <div class="report-summary-card">
+                            <MudIcon Icon="@Icons.Material.Rounded.SwapHoriz" Color="Color.Primary" Size="Size.Large" />
+                            <MudText Typo="Typo.h4" Class="fw-bold mt-1">@movementReportResult.TotalMovements</MudText>
+                            <MudText Typo="Typo.caption" Color="Color.Secondary">عدد الحركات</MudText>
+                        </div>
+                    </MudItem>
+                    <MudItem xs="12" sm="6" md="3">
+                        <div class="report-summary-card">
+                            <MudIcon Icon="@Icons.Material.Rounded.Inventory" Color="Color.Success" Size="Size.Large" />
+                            <MudText Typo="Typo.h4" Class="fw-bold mt-1">@movementReportResult.TotalQuantity.ToString("F0")</MudText>
+                            <MudText Typo="Typo.caption" Color="Color.Secondary">إجمالي الكمية</MudText>
+                        </div>
+                    </MudItem>
+                    <MudItem xs="12" sm="6" md="3">
+                        <div class="report-summary-card">
+                            <MudIcon Icon="@Icons.Material.Rounded.CalendarToday" Color="Color.Info" Size="Size.Large" />
+                            <MudText Typo="Typo.body2" Class="fw-bold mt-1">@movementReportResult.ReportDate.ToString("dd/MM/yyyy")</MudText>
+                            <MudText Typo="Typo.caption" Color="Color.Secondary">تاريخ التقرير</MudText>
+                        </div>
+                    </MudItem>
+                    <MudItem xs="12" sm="6" md="3">
+                        <MudButton Variant="Variant.Filled"
+                                   FullWidth="true"
+                                   Style="height:100%; min-height:80px; background:linear-gradient(135deg,#6366f1,#8b5cf6); border-radius:14px;"
+                                   StartIcon="@Icons.Material.Rounded.PictureAsPdf"
+                                   OnClick="ExportMovementReportPdf"
+                                   Disabled="@isExportingMovement">
+                            @if (isExportingMovement)
+                            {
+                                <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="me-2" />
+                            }
+                            <div>
+                                <div style="font-size:1rem; font-weight:700;">تصدير PDF</div>
+                                <div style="font-size:0.72rem; opacity:0.85;">طباعة أو حفظ كملف</div>
+                            </div>
+                        </MudButton>
+                    </MudItem>
+                </MudGrid>
+
+                <MudPaper Elevation="0" Class="data-panel pa-0">
+                    <div class="toolbar-row">
+                        <MudIcon Icon="@Icons.Material.Rounded.TableChart" Color="Color.Primary" Size="Size.Small" />
+                        <MudText Typo="Typo.subtitle2" Class="fw-semibold">تفاصيل الحركات</MudText>
+                        <MudSpacer />
+                        <MudChip T="string" Color="Color.Primary" Variant="Variant.Text" Size="Size.Small">
+                            @movementReportResult.Details.Count سجل
+                        </MudChip>
+                    </div>
+                    <MudTable Items="@movementReportResult.Details"
+                              Hover="true" Dense="false" Elevation="0"
+                              Class="modern-table">
+                        <HeaderContent>
+                            <MudTh>رقم الحركة</MudTh>
+                            <MudTh>كود الصنف</MudTh>
+                            <MudTh>اسم الصنف</MudTh>
+                            <MudTh>نوع الحركة</MudTh>
+                            <MudTh>من مخزن</MudTh>
+                            <MudTh>إلى مخزن</MudTh>
+                            <MudTh>الكمية</MudTh>
+                            <MudTh>التاريخ</MudTh>
+                            <MudTh>ملاحظات</MudTh>
+                        </HeaderContent>
+                        <RowTemplate>
+                            <MudTd><MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary" Style="font-family:monospace;">@context.MovementNo</MudChip></MudTd>
+                            <MudTd><MudText Typo="Typo.caption" Style="font-family:monospace;">@context.ItemCode</MudText></MudTd>
+                            <MudTd>@context.ItemName</MudTd>
+                            <MudTd>@context.MovementTypeName</MudTd>
+                            <MudTd><MudText Typo="Typo.body2" Color="Color.Secondary">@(string.IsNullOrEmpty(context.FromWarehouse) ? "—" : context.FromWarehouse)</MudText></MudTd>
+                            <MudTd><MudText Typo="Typo.body2" Color="Color.Secondary">@(string.IsNullOrEmpty(context.ToWarehouse) ? "—" : context.ToWarehouse)</MudText></MudTd>
+                            <MudTd><MudText Class="fw-bold">@context.Quantity.ToString("N2")</MudText></MudTd>
+                            <MudTd>@context.MovementDate.ToString("yyyy/MM/dd")</MudTd>
+                            <MudTd><MudText Typo="Typo.caption" Color="Color.Secondary">@(string.IsNullOrEmpty(context.Notes) ? "—" : context.Notes)</MudText></MudTd>
+                        </RowTemplate>
+                        <NoRecordsContent>
+                            <div class="empty-table-state">
+                                <MudIcon Icon="@Icons.Material.Rounded.SearchOff" Size="Size.Large" Color="Color.Secondary" />
+                                <MudText Color="Color.Secondary" Class="mt-2">لا توجد نتائج بهذه الفلترة</MudText>
+                            </div>
+                        </NoRecordsContent>
+                        <PagerContent>
+                            <MudTablePager PageSizeOptions="new int[]{10,25,50,100}" RowsPerPageString="صفوف في الصفحة:" />
+                        </PagerContent>
+                    </MudTable>
+                </MudPaper>
+            }
+            else
+            {
+                <div class="report-empty-state">
+                    <MudIcon Icon="@Icons.Material.Rounded.Analytics" Size="Size.Large" Color="Color.Secondary" />
+                    <MudText Color="Color.Secondary" Class="mt-3">حدد نطاق التاريخ ثم اضغط "عرض التقرير"</MudText>
+                </div>
+            }
+        </MudTabPanel>
+
+        <!-- =================== TAB 2: TOP ITEMS =================== -->
+        <MudTabPanel Text="الأصناف الأكثر حركة" Icon="@Icons.Material.Rounded.TrendingUp">
+
+            <div class="report-filter-card">
+                <MudText Typo="Typo.subtitle2" Class="fw-bold mb-3" Color="Color.Secondary">
+                    <MudIcon Icon="@Icons.Material.Rounded.FilterList" Size="Size.Small" Class="me-1" />
+                    ضبط التقرير
+                </MudText>
+                <MudGrid Spacing="2">
+                    <MudItem xs="12" sm="4">
+                        <MudNumericField @bind-Value="topItemsCount"
+                                         Label="عدد الأصناف"
+                                         Min="1" Max="50"
+                                         Variant="Variant.Outlined"
+                                         Margin="Margin.Dense" />
+                    </MudItem>
+                    <MudItem xs="12" sm="4">
+                        <MudNumericField @bind-Value="topItemsDays"
+                                         Label="خلال (أيام)"
+                                         Min="1" Max="365"
+                                         Variant="Variant.Outlined"
+                                         Margin="Margin.Dense" />
+                    </MudItem>
+                    <MudItem xs="12" sm="4">
+                        <MudButton Variant="Variant.Filled"
+                                   Color="Color.Primary"
+                                   FullWidth="true"
+                                   StartIcon="@Icons.Material.Rounded.TrendingUp"
+                                   OnClick="GenerateTopItemsReport"
+                                   Class="add-btn">
+                            عرض التقرير
+                        </MudButton>
+                    </MudItem>
+                </MudGrid>
+            </div>
+
+            @if (topItemsReportResult != null)
+            {
+                <MudGrid Spacing="2" Class="mb-4">
+                    <MudItem xs="12" sm="6" md="3">
+                        <div class="report-summary-card">
+                            <MudIcon Icon="@Icons.Material.Rounded.Category" Color="Color.Info" Size="Size.Large" />
+                            <MudText Typo="Typo.h4" Class="fw-bold mt-1">@topItemsReportResult.TotalUniqueItems</MudText>
+                            <MudText Typo="Typo.caption" Color="Color.Secondary">عدد الأصناف</MudText>
+                        </div>
+                    </MudItem>
+                    <MudItem xs="12" sm="6" md="3">
+                        <div class="report-summary-card">
+                            <MudIcon Icon="@Icons.Material.Rounded.SwapHoriz" Color="Color.Warning" Size="Size.Large" />
+                            <MudText Typo="Typo.h4" Class="fw-bold mt-1">@topItemsReportResult.TotalMovements</MudText>
+                            <MudText Typo="Typo.caption" Color="Color.Secondary">عدد الحركات</MudText>
+                        </div>
+                    </MudItem>
+                    <MudItem xs="12" sm="6" md="3">
+                        <div class="report-summary-card">
+                            <MudIcon Icon="@Icons.Material.Rounded.CalendarMonth" Color="Color.Secondary" Size="Size.Large" />
+                            <MudText Typo="Typo.body2" Class="fw-bold mt-1">آخر @topItemsDays يوم</MudText>
+                            <MudText Typo="Typo.caption" Color="Color.Secondary">الفترة الزمنية</MudText>
+                        </div>
+                    </MudItem>
+                    <MudItem xs="12" sm="6" md="3">
+                        <MudButton Variant="Variant.Filled"
+                                   FullWidth="true"
+                                   Style="height:100%; min-height:80px; background:linear-gradient(135deg,#f59e0b,#d97706); border-radius:14px;"
+                                   StartIcon="@Icons.Material.Rounded.PictureAsPdf"
+                                   OnClick="ExportTopItemsReportPdf">
+                            <div>
+                                <div style="font-size:1rem; font-weight:700;">تصدير PDF</div>
+                                <div style="font-size:0.72rem; opacity:0.85;">طباعة أو حفظ كملف</div>
+                            </div>
+                        </MudButton>
+                    </MudItem>
+                </MudGrid>
+
+                <MudPaper Elevation="0" Class="data-panel pa-0">
+                    <div class="toolbar-row">
+                        <MudIcon Icon="@Icons.Material.Rounded.TableChart" Color="Color.Warning" Size="Size.Small" />
+                        <MudText Typo="Typo.subtitle2" Class="fw-semibold">الأصناف الأكثر حركة</MudText>
+                        <MudSpacer />
+                        <MudChip T="string" Color="Color.Warning" Variant="Variant.Text" Size="Size.Small">
+                            @topItemsReportResult.Items.Count صنف
+                        </MudChip>
+                    </div>
+                    <MudTable Items="@topItemsReportResult.Items"
+                              Hover="true" Dense="false" Elevation="0"
+                              Class="modern-table">
+                        <HeaderContent>
+                            <MudTh>الترتيب</MudTh>
+                            <MudTh>كود الصنف</MudTh>
+                            <MudTh>اسم الصنف</MudTh>
+                            <MudTh>التصنيف</MudTh>
+                            <MudTh>عدد الحركات</MudTh>
+                            <MudTh>إجمالي الكمية</MudTh>
+                            <MudTh>النسبة %</MudTh>
+                            <MudTh>المخزون الحالي</MudTh>
+                            <MudTh>آخر حركة</MudTh>
+                        </HeaderContent>
+                        <RowTemplate>
+                            @{ var rank = topItemsReportResult.Items.IndexOf(context) + 1; }
+                            <MudTd>
+                                <MudChip T="string" Size="Size.Small" Color="@(rank <= 3 ? Color.Warning : Color.Default)" Variant="Variant.Filled"
+                                         Style="font-weight:700; min-width:36px;">
+                                    @rank
+                                </MudChip>
+                            </MudTd>
+                            <MudTd><MudText Typo="Typo.caption" Style="font-family:monospace;">@context.ItemCode</MudText></MudTd>
+                            <MudTd><MudText Class="fw-semibold">@context.ItemName</MudText></MudTd>
+                            <MudTd><MudText Color="Color.Secondary">@context.CategoryName</MudText></MudTd>
+                            <MudTd><MudText Class="fw-bold">@context.MovementsCount</MudText></MudTd>
+                            <MudTd><MudText Class="fw-bold">@context.TotalQuantityMoved.ToString("N2")</MudText></MudTd>
+                            <MudTd>
+                                <div style="display:flex; align-items:center; gap:8px;">
+                                    <MudProgressLinear Value="@context.Percentage" Color="Color.Warning" Rounded="true" Style="flex:1; height:6px;" />
+                                    <MudText Typo="Typo.caption" Class="fw-bold">@context.Percentage%</MudText>
+                                </div>
+                            </MudTd>
+                            <MudTd><MudText>@context.CurrentStock.ToString("N2")</MudText></MudTd>
+                            <MudTd><MudText Typo="Typo.caption">@context.LastMovement.ToString("dd/MM/yyyy")</MudText></MudTd>
+                        </RowTemplate>
+                        <NoRecordsContent>
+                            <div class="empty-table-state">
+                                <MudIcon Icon="@Icons.Material.Rounded.SearchOff" Size="Size.Large" Color="Color.Secondary" />
+                                <MudText Color="Color.Secondary" Class="mt-2">لا توجد بيانات</MudText>
+                            </div>
+                        </NoRecordsContent>
+                        <PagerContent>
+                            <MudTablePager PageSizeOptions="new int[]{10,25,50}" RowsPerPageString="صفوف في الصفحة:" />
+                        </PagerContent>
+                    </MudTable>
+                </MudPaper>
+            }
+            else
+            {
+                <div class="report-empty-state">
+                    <MudIcon Icon="@Icons.Material.Rounded.TrendingUp" Size="Size.Large" Color="Color.Secondary" />
+                    <MudText Color="Color.Secondary" Class="mt-3">اضغط "عرض التقرير" لعرض الأصناف الأكثر حركة</MudText>
+                </div>
+            }
+        </MudTabPanel>
+
+        <!-- =================== TAB 3: LOW STOCK =================== -->
+        <MudTabPanel Text="منخفضة المخزون" Icon="@Icons.Material.Rounded.Warning">
+
+            <div class="report-filter-card" style="border-color: rgba(248,113,113,0.2);">
+                <MudStack Row AlignItems="AlignItems.Center" Spacing="2">
+                    <MudIcon Icon="@Icons.Material.Rounded.Warning" Color="Color.Error" />
+                    <MudText Typo="Typo.subtitle2" Class="fw-bold" Color="Color.Secondary">
+                        تقرير الأصناف التي وصلت للحد الأدنى أو أقل
+                    </MudText>
+                    <MudSpacer />
+                    <MudButton Variant="Variant.Filled"
+                               Color="Color.Error"
+                               StartIcon="@Icons.Material.Rounded.Refresh"
+                               OnClick="GenerateLowStockReport"
+                               Style="background:linear-gradient(135deg,#ef4444,#dc2626) !important;">
+                        تحديث التقرير
+                    </MudButton>
+                </MudStack>
+            </div>
+
+            @if (lowStockReportResult != null)
+            {
+                <MudGrid Spacing="2" Class="mb-4">
+                    <MudItem xs="12" sm="6" md="3">
+                        <div class="report-summary-card" style="border-top: 3px solid #f87171;">
+                            <MudIcon Icon="@Icons.Material.Rounded.Error" Color="Color.Error" Size="Size.Large" />
+                            <MudText Typo="Typo.h4" Class="fw-bold mt-1" Color="Color.Error">@lowStockReportResult.CriticalItems</MudText>
+                            <MudText Typo="Typo.caption" Color="Color.Secondary">أصناف حرجة</MudText>
+                        </div>
+                    </MudItem>
+                    <MudItem xs="12" sm="6" md="3">
+                        <div class="report-summary-card" style="border-top: 3px solid #fbbf24;">
+                            <MudIcon Icon="@Icons.Material.Rounded.Warning" Color="Color.Warning" Size="Size.Large" />
+                            <MudText Typo="Typo.h4" Class="fw-bold mt-1" Color="Color.Warning">@lowStockReportResult.WarningItems</MudText>
+                            <MudText Typo="Typo.caption" Color="Color.Secondary">أصناف تحذيرية</MudText>
+                        </div>
+                    </MudItem>
+                    <MudItem xs="12" sm="6" md="3">
+                        <div class="report-summary-card">
+                            <MudIcon Icon="@Icons.Material.Rounded.Inventory2" Color="Color.Info" Size="Size.Large" />
+                            <MudText Typo="Typo.h4" Class="fw-bold mt-1">@lowStockReportResult.TotalAffectedItems</MudText>
+                            <MudText Typo="Typo.caption" Color="Color.Secondary">إجمالي المتأثرة</MudText>
+                        </div>
+                    </MudItem>
+                    <MudItem xs="12" sm="6" md="3">
+                        <MudButton Variant="Variant.Filled"
+                                   FullWidth="true"
+                                   Style="height:100%; min-height:80px; background:linear-gradient(135deg,#ef4444,#dc2626); border-radius:14px;"
+                                   StartIcon="@Icons.Material.Rounded.PictureAsPdf"
+                                   OnClick="ExportLowStockReportPdf">
+                            <div>
+                                <div style="font-size:1rem; font-weight:700;">تصدير PDF</div>
+                                <div style="font-size:0.72rem; opacity:0.85;">طباعة أو حفظ كملف</div>
+                            </div>
+                        </MudButton>
+                    </MudItem>
+                </MudGrid>
+
+                <MudPaper Elevation="0" Class="data-panel pa-0">
+                    <div class="toolbar-row">
+                        <MudIcon Icon="@Icons.Material.Rounded.TableChart" Color="Color.Error" Size="Size.Small" />
+                        <MudText Typo="Typo.subtitle2" Class="fw-semibold">قائمة الأصناف المتأثرة</MudText>
+                        <MudSpacer />
+                        <MudChip T="string" Color="Color.Error" Variant="Variant.Text" Size="Size.Small">
+                            @lowStockReportResult.Items.Count صنف
+                        </MudChip>
+                    </div>
+                    <MudTable Items="@lowStockReportResult.Items"
+                              Hover="true" Dense="false" Elevation="0"
+                              Class="modern-table">
+                        <HeaderContent>
+                            <MudTh>كود الصنف</MudTh>
+                            <MudTh>اسم الصنف</MudTh>
+                            <MudTh>التصنيف</MudTh>
+                            <MudTh>المخزن</MudTh>
+                            <MudTh>الكمية الحالية</MudTh>
+                            <MudTh>الحد الأدنى</MudTh>
+                            <MudTh>العجز</MudTh>
+                            <MudTh>الحالة</MudTh>
+                        </HeaderContent>
+                        <RowTemplate>
+                            <MudTd><MudText Typo="Typo.caption" Style="font-family:monospace;">@context.ItemCode</MudText></MudTd>
+                            <MudTd><MudText Class="fw-semibold">@context.ItemName</MudText></MudTd>
+                            <MudTd><MudText Color="Color.Secondary">@context.CategoryName</MudText></MudTd>
+                            <MudTd><MudText Color="Color.Secondary">@(string.IsNullOrEmpty(context.WarehouseName) ? "—" : context.WarehouseName)</MudText></MudTd>
+                            <MudTd><MudText Class="fw-bold" Color="Color.Error">@context.CurrentQuantity.ToString("N2")</MudText></MudTd>
+                            <MudTd>@context.MinQuantity.ToString("N2")</MudTd>
+                            <MudTd><MudText Class="fw-bold" Color="Color.Warning">@context.Shortage.ToString("N2")</MudText></MudTd>
+                            <MudTd>
+                                <div class="status-badge @(context.Status == "حرج" ? "status-inactive" : "status-warning")">
+                                    <div class="status-dot"></div>
+                                    @context.Status
+                                </div>
+                            </MudTd>
+                        </RowTemplate>
+                        <NoRecordsContent>
+                            <div class="empty-table-state">
+                                <MudIcon Icon="@Icons.Material.Rounded.CheckCircle" Size="Size.Large" Color="Color.Success" />
+                                <MudText Color="Color.Success" Class="mt-2">لا توجد أصناف منخفضة المخزون</MudText>
+                            </div>
+                        </NoRecordsContent>
+                        <PagerContent>
+                            <MudTablePager PageSizeOptions="new int[]{10,25,50}" RowsPerPageString="صفوف في الصفحة:" />
+                        </PagerContent>
+                    </MudTable>
+                </MudPaper>
+            }
+            else
+            {
+                <div class="report-empty-state">
+                    <MudIcon Icon="@Icons.Material.Rounded.Warning" Size="Size.Large" Color="Color.Secondary" />
+                    <MudText Color="Color.Secondary" Class="mt-3">اضغط "تحديث التقرير" لعرض الأصناف منخفضة المخزون</MudText>
+                </div>
+            }
+        </MudTabPanel>
+
+    </MudTabs>
+</MudPaper>
+
+<style>
+    .report-empty-state {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 60px 20px;
+        opacity: 0.5;
+    }
+    .reports-tabs .mud-tabs-header {
+        border-bottom: 1px solid rgba(255,255,255,0.06);
+        padding: 0 8px;
+    }
+    .report-summary-card {
+        border-radius: 14px;
+        border: 1px solid rgba(255,255,255,0.07);
+        padding: 20px;
+        text-align: center;
+        transition: transform 0.2s ease;
+    }
+    .report-summary-card:hover {
+        transform: translateY(-2px);
+    }
+</style>
+
+@code {
+    private int _activeTab = 0;
+
+    private string fromDateString = "";
+    private string toDateString = "";
+    private bool isLoadingMovement = false;
+    private bool isExportingMovement = false;
+
+    private MovementReportFilterDto movementFilter = new()
+    {
+        FromDate = DateTime.Now.AddMonths(-1),
+        ToDate = DateTime.Now
+    };
+
+    private MovementReportResultDto? movementReportResult;
+    private TopItemsReportResultDto? topItemsReportResult;
+    private LowStockReportResultDto? lowStockReportResult;
+
+    private int topItemsCount = 10;
+    private int topItemsDays = 30;
+
+    protected override void OnInitialized()
+    {
+        fromDateString = movementFilter.FromDate.ToString("yyyy-MM-dd");
+        toDateString = movementFilter.ToDate.ToString("yyyy-MM-dd");
+    }
+
+    // ─── Data loading ────────────────────────────────────────────────
+
+    private async Task GenerateMovementReport()
+    {
+        isLoadingMovement = true;
+        try
+        {
+            if (DateTime.TryParse(fromDateString, out var from)) movementFilter.FromDate = from;
+            if (DateTime.TryParse(toDateString, out var to)) movementFilter.ToDate = to;
+            movementReportResult = await getMovementReportUseCase.ExecuteAsync(movementFilter);
+            Snackbar.Add("تم إنشاء تقرير الحركات بنجاح ✓", Severity.Success);
+        }
+        catch (Exception ex) { Snackbar.Add($"خطأ: {ex.Message}", Severity.Error); }
+        finally { isLoadingMovement = false; }
+    }
+
+    private async Task GenerateTopItemsReport()
+    {
+        try
+        {
+            topItemsReportResult = await getTopItemsReportUseCase.ExecuteAsync(topItemsCount, topItemsDays);
+            Snackbar.Add("تم إنشاء تقرير الأصناف بنجاح ✓", Severity.Success);
+        }
+        catch (Exception ex) { Snackbar.Add($"خطأ: {ex.Message}", Severity.Error); }
+    }
+
+    private async Task GenerateLowStockReport()
+    {
+        try
+        {
+            lowStockReportResult = await getLowStockReportUseCase.ExecuteAsync(new LowStockFilterDto());
+            Snackbar.Add("تم تحديث تقرير المخزون بنجاح ✓", Severity.Success);
+        }
+        catch (Exception ex) { Snackbar.Add($"خطأ: {ex.Message}", Severity.Error); }
+    }
+
+    // ─── PDF Export ──────────────────────────────────────────────────
+
+    private async Task ExportMovementReportPdf()
+    {
+        if (movementReportResult == null) return;
+        isExportingMovement = true;
+        try
+        {
+            var subtitle = $"من {movementFilter.FromDate:dd/MM/yyyy} إلى {movementFilter.ToDate:dd/MM/yyyy}";
+
+            var columns = new[]
+            {
+                new { key = "movementNo",       label = "رقم الحركة" },
+                new { key = "itemCode",         label = "كود الصنف" },
+                new { key = "itemName",         label = "اسم الصنف" },
+                new { key = "movementTypeName", label = "نوع الحركة" },
+                new { key = "fromWarehouse",    label = "من مخزن" },
+                new { key = "toWarehouse",      label = "إلى مخزن" },
+                new { key = "quantity",         label = "الكمية" },
+                new { key = "movementDate",     label = "التاريخ" },
+                new { key = "notes",            label = "ملاحظات" },
+            };
+
+            var rows = movementReportResult.Details.Select(d => new Dictionary<string, object?>
+            {
+                ["movementNo"]       = d.MovementNo,
+                ["itemCode"]         = d.ItemCode,
+                ["itemName"]         = d.ItemName,
+                ["movementTypeName"] = d.MovementTypeName,
+                ["fromWarehouse"]    = string.IsNullOrEmpty(d.FromWarehouse) ? "—" : d.FromWarehouse,
+                ["toWarehouse"]      = string.IsNullOrEmpty(d.ToWarehouse)   ? "—" : d.ToWarehouse,
+                ["quantity"]         = d.Quantity.ToString("N2"),
+                ["movementDate"]     = d.MovementDate.ToString("yyyy/MM/dd"),
+                ["notes"]            = string.IsNullOrEmpty(d.Notes)         ? "—" : d.Notes,
+            }).ToList();
+
+            var summary = new[]
+            {
+                new { label = "عدد الحركات",    value = (object)movementReportResult.TotalMovements, color = "#818cf8" },
+                new { label = "إجمالي الكمية", value = (object)movementReportResult.TotalQuantity.ToString("F0"), color = "#34d399" },
+            };
+
+            await JS.InvokeVoidAsync("pdfExport.print",
+                "تقرير تحركات المخزون", subtitle, columns, rows, summary, "#6366f1");
+
+            Snackbar.Add("تم فتح نافذة الطباعة ✓", Severity.Success);
+        }
+        catch (Exception ex) { Snackbar.Add($"خطأ في التصدير: {ex.Message}", Severity.Error); }
+        finally { isExportingMovement = false; }
+    }
+
+    private async Task ExportTopItemsReportPdf()
+    {
+        if (topItemsReportResult == null) return;
+        try
+        {
+            var subtitle = $"أفضل {topItemsCount} أصناف خلال آخر {topItemsDays} يوم";
+
+            var columns = new[]
+            {
+                new { key = "rank",                label = "الترتيب" },
+                new { key = "itemCode",            label = "كود الصنف" },
+                new { key = "itemName",            label = "اسم الصنف" },
+                new { key = "categoryName",        label = "التصنيف" },
+                new { key = "movementsCount",      label = "عدد الحركات" },
+                new { key = "totalQuantityMoved",  label = "إجمالي الكمية" },
+                new { key = "percentage",          label = "النسبة %" },
+                new { key = "currentStock",        label = "المخزون الحالي" },
+                new { key = "lastMovement",        label = "آخر حركة" },
+            };
+
+            var rows = topItemsReportResult.Items.Select((d, i) => new Dictionary<string, object?>
+            {
+                ["rank"]               = (i + 1).ToString(),
+                ["itemCode"]           = d.ItemCode,
+                ["itemName"]           = d.ItemName,
+                ["categoryName"]       = d.CategoryName,
+                ["movementsCount"]     = d.MovementsCount.ToString(),
+                ["totalQuantityMoved"] = d.TotalQuantityMoved.ToString("N2"),
+                ["percentage"]         = $"{d.Percentage}%",
+                ["currentStock"]       = d.CurrentStock.ToString("N2"),
+                ["lastMovement"]       = d.LastMovement.ToString("yyyy/MM/dd"),
+            }).ToList();
+
+            var summary = new[]
+            {
+                new { label = "عدد الأصناف",  value = (object)topItemsReportResult.TotalUniqueItems, color = "#60a5fa" },
+                new { label = "عدد الحركات", value = (object)topItemsReportResult.TotalMovements, color = "#fbbf24" },
+            };
+
+            await JS.InvokeVoidAsync("pdfExport.print",
+                "تقرير الأصناف الأكثر حركة", subtitle, columns, rows, summary, "#f59e0b");
+
+            Snackbar.Add("تم فتح نافذة الطباعة ✓", Severity.Success);
+        }
+        catch (Exception ex) { Snackbar.Add($"خطأ في التصدير: {ex.Message}", Severity.Error); }
+    }
+
+    private async Task ExportLowStockReportPdf()
+    {
+        if (lowStockReportResult == null) return;
+        try
+        {
+            var columns = new[]
+            {
+                new { key = "itemCode",         label = "كود الصنف" },
+                new { key = "itemName",         label = "اسم الصنف" },
+                new { key = "categoryName",     label = "التصنيف" },
+                new { key = "warehouseName",    label = "المخزن" },
+                new { key = "currentQuantity",  label = "الكمية الحالية" },
+                new { key = "minQuantity",      label = "الحد الأدنى" },
+                new { key = "shortage",         label = "العجز" },
+                new { key = "status",           label = "الحالة" },
+            };
+
+            var rows = lowStockReportResult.Items.Select(d => new Dictionary<string, object?>
+            {
+                ["itemCode"]        = d.ItemCode,
+                ["itemName"]        = d.ItemName,
+                ["categoryName"]    = d.CategoryName,
+                ["warehouseName"]   = string.IsNullOrEmpty(d.WarehouseName) ? "—" : d.WarehouseName,
+                ["currentQuantity"] = d.CurrentQuantity.ToString("N2"),
+                ["minQuantity"]     = d.MinQuantity.ToString("N2"),
+                ["shortage"]        = d.Shortage.ToString("N2"),
+                ["status"]          = d.Status,
+            }).ToList();
+
+            var summary = new[]
+            {
+                new { label = "حرجة",   value = (object)lowStockReportResult.CriticalItems, color = "#f87171" },
+                new { label = "تحذيرية", value = (object)lowStockReportResult.WarningItems, color = "#fbbf24" },
+                new { label = "إجمالي", value = (object)lowStockReportResult.TotalAffectedItems, color = "#60a5fa" },
+            };
+
+            await JS.InvokeVoidAsync("pdfExport.print",
+                "تقرير الأصناف منخفضة المخزون",
+                $"تاريخ التقرير: {DateTime.Now:dd/MM/yyyy}",
+                columns, rows, summary, "#ef4444");
+
+            Snackbar.Add("تم فتح نافذة الطباعة ✓", Severity.Success);
+        }
+        catch (Exception ex) { Snackbar.Add($"خطأ في التصدير: {ex.Message}", Severity.Error); }
+    }
+}

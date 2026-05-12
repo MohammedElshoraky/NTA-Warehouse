@@ -1,0 +1,189 @@
+@using Warehouse.Application.UseCases.StockMovementType
+@inject IStockMovementTypeService StockMovementTypeService
+@inject ISnackbar Snackbar
+@inject IDialogService DialogService
+@inject UpdateStockMovementTypeUseCase updateStockMovementTypeUseCase
+@inject CreateStockMovementTypeUseCase createStockMovementTypeUseCase
+
+<MudDialog MaxWidth="MaxWidth.Medium" FullWidth="true">
+    <TitleContent>
+        <MudText Typo="Typo.h6">
+            @(IsEditMode ? "تعديل نوع الحركة" : "إضافة نوع حركة جديد")
+        </MudText>
+    </TitleContent>
+
+    <DialogContent>
+        @if (isLoading)
+        {
+            <MudProgressCircular Indeterminate="true" Color="Color.Primary" Class="d-flex justify-center my-6" />
+        }
+        else
+        {
+            <MudForm @ref="form" @bind-IsValid="@success">
+                <MudGrid Spacing="3" Justify="Justify.Center">
+
+                    <!-- الكود -->
+                    <MudItem xs="12" sm="12">
+                        <MudTextField Label="الكود *"
+                                      @bind-Value="model.Code"
+                                      Required="true"
+                                      Clearable="true"
+                                      Immediate="true"
+                                      Validation="@(new Func<string, IEnumerable<string>>(ValidateCode))" />
+                    </MudItem>
+
+                    <!-- الاسم -->
+                    <MudItem xs="12" sm="12">
+                        <MudTextField Label="الاسم *"
+                                      @bind-Value="model.Name"
+                                      Required="true"
+                                      Clearable="true"
+                                      Immediate="true"
+                                      Validation="@(new Func<string, IEnumerable<string>>(ValidateName))" />
+                    </MudItem>
+
+                    <!-- اتجاه الحركة -->
+                    <MudItem xs="12">
+                        <MudSelect @bind-Value="directionValue"
+                                   Label="اتجاه الحركة *"
+                                   Required="true">
+                            <MudSelectItem Value="@((byte)1)">وارد</MudSelectItem>
+                            <MudSelectItem Value="@((byte)2)">صادر</MudSelectItem>
+                        </MudSelect>
+                    </MudItem>
+
+                </MudGrid>
+            </MudForm>
+        }
+    </DialogContent>
+
+    <DialogActions>
+        <MudButton OnClick="Cancel" Disabled="@isSubmitting">إلغاء</MudButton>
+
+        <MudButton Variant="Variant.Filled"
+                   Color="Color.Primary"
+                   Disabled="@(isLoading || isSubmitting || !success)"
+                   OnClick="Save">
+            @if (isSubmitting)
+            {
+                <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
+                <span>جاري الحفظ...</span>
+            }
+            else
+            {
+                @(IsEditMode ? "تحديث" : "حفظ")
+            }
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance? MudDialog { get; set; }
+
+    [Parameter] public bool IsEditMode { get; set; }
+    [Parameter] public StockMovementTypeDto? StockMovementType { get; set; }
+
+    private StockMovementTypeDto model = new();
+    private MudForm? form;
+    private bool success;
+    private bool isLoading = true;
+    private bool isSubmitting = false;
+    private byte directionValue = 1;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (IsEditMode && StockMovementType != null && StockMovementType.Id > 0)
+        {
+            await LoadStockMovementTypeData();
+            directionValue = StockMovementType.Direction;
+        }
+        else
+        {
+            model = new StockMovementTypeDto();
+            directionValue = 1;
+        }
+        isLoading = false;
+    }
+
+    private async Task LoadStockMovementTypeData()
+    {
+        try
+        {
+            var type = await StockMovementTypeService.GetByIdAsync(StockMovementType.Id);
+            if (type != null)
+            {
+                model = type;
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"حدث خطأ أثناء تحميل البيانات: {ex.Message}", Severity.Error);
+        }
+    }
+
+    private void Cancel() => MudDialog?.Cancel();
+
+    private async Task Save()
+    {
+        await form!.Validate();
+        if (!success) return;
+
+        isSubmitting = true;
+
+        try
+        {
+            if (IsEditMode)
+            {
+                var request = new UpdateStockMovementTypeRequest
+                {
+                    Code = model.Code,
+                    Name = model.Name,
+                    Direction = directionValue
+                };
+
+                await updateStockMovementTypeUseCase.ExecuteAsync(model.Id, request);
+                Snackbar.Add("تم تعديل نوع الحركة بنجاح", Severity.Success);
+            }
+            else
+            {
+                var request = new CreateStockMovementTypeRequest
+                {
+                    Code = model.Code,
+                    Name = model.Name,
+                    Direction = directionValue
+                };
+
+                await createStockMovementTypeUseCase.ExecuteAsync(request);
+                Snackbar.Add("تم حفظ نوع الحركة بنجاح", Severity.Success);
+            }
+
+            MudDialog?.Close(DialogResult.Ok(true));
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"حدث خطأ  : {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            isSubmitting = false;
+        }
+    }
+
+    private IEnumerable<string> ValidateCode(string? code)
+    {
+        if (string.IsNullOrWhiteSpace(code))
+            yield return "الكود مطلوب";
+
+        if (code?.Length is < 2 or > 20)
+            yield return "يجب أن يكون الكود بين 2 و 20 حرفًا";
+    }
+
+    private IEnumerable<string> ValidateName(string? name)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+            yield return "الاسم مطلوب";
+
+        if (name?.Length is < 3 or > 100)
+            yield return "يجب أن يكون الاسم بين 3 و 100 حرف";
+    }
+}

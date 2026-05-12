@@ -1,0 +1,30 @@
+namespace Warehouse.Application.Contracts.Reports;
+
+/// <summary>
+/// DTO ?????? ??????? ?????? ????
+/// </summary>
+public class TopItemsReportDto
+{
+    public int ItemId { get; set; }
+    public string ItemCode { get; set; } = null!;
+    public string ItemName { get; set; } = null!;
+    public string CategoryName { get; set; } = string.Empty;
+    public int MovementsCount { get; set; }
+    public decimal TotalQuantityMoved { get; set; }
+    public DateTime LastMovement { get; set; }
+    public decimal CurrentStock { get; set; }
+    public int Percentage { get; set; } // ???? ????? ?? ?????? ???????
+}
+
+/// <summary>
+/// ??????? ????????? ?????? ??????? ?????? ????
+/// </summary>
+public class TopItemsReportResultDto
+{
+    public List<TopItemsReportDto> Items { get; set; } = new();
+    public int TotalUniqueItems { get; set; }
+    public int TotalMovements { get; set; }
+    public int TopCount { get; set; } = 10;
+    public DateTime ReportDate { get; set; } = DateTime.Now;
+    public string ReportTitle { get; set; } = "????? ??????? ?????? ????";
+}

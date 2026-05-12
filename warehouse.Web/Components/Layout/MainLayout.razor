@@ -1,0 +1,287 @@
+@inherits LayoutComponentBase
+@inject NavigationManager Navigation
+@inject AuthenticationStateProvider AuthStateProvider
+
+<MudThemeProvider Theme="@_theme" IsDarkMode="_isDarkMode" />
+<MudPopoverProvider />
+<MudDialogProvider FullWidth="true"
+                   MaxWidth="MaxWidth.Small"
+                   CloseButton="true"
+                   BackdropClick="true"
+                   NoHeader="false"
+                   Position="DialogPosition.Center"
+                   CloseOnEscapeKey="true"
+                   BackgroundClass="mud-overlay-dark" />
+<MudSnackbarProvider />
+
+<MudLayout dir="rtl" style="direction: rtl;">
+
+    <MudAppBar Elevation="0" Class="app-bar-glass">
+        <MudIconButton Icon="@Icons.Material.Rounded.Menu"
+                       Color="Color.Inherit"
+                       Edge="Edge.Start"
+                       OnClick="@DrawerToggle"
+                       Class="ms-1" />
+
+        <MudStack Row AlignItems="AlignItems.Center" Spacing="1" Class="ms-3">
+            <MudIcon Icon="@Icons.Material.Filled.Warehouse" Color="Color.Primary" Size="Size.Medium" />
+            <MudText Typo="Typo.h6" Class="fw-bold app-brand-text">NTA Warehouse</MudText>
+        </MudStack>
+
+        <MudSpacer />
+
+        <MudTooltip Text="@(_isDarkMode ? "الوضع الفاتح" : "الوضع الداكن")">
+            <MudIconButton Icon="@DarkLightModeButtonIcon"
+                           Color="Color.Inherit"
+                           OnClick="@DarkModeToggle" />
+        </MudTooltip>
+
+        <MudMenu Icon="@Icons.Material.Filled.AccountCircle"
+                 Color="Color.Inherit"
+                 Edge="Edge.End"
+                 Dense="true"
+                 AnchorOrigin="Origin.BottomCenter">
+            <MudMenuItem Icon="@Icons.Material.Filled.Person">ملف المستخدم</MudMenuItem>
+            <MudMenuItem Icon="@Icons.Material.Filled.Lock">تغيير كلمة المرور</MudMenuItem>
+            <MudDivider />
+            <MudMenuItem Icon="@Icons.Material.Filled.Logout" OnClick="Logout" IconColor="Color.Error">
+                <MudText Color="Color.Error">تسجيل الخروج</MudText>
+            </MudMenuItem>
+        </MudMenu>
+    </MudAppBar>
+
+    <MudDrawer id="nav-drawer"
+               @bind-Open="_drawerOpen"
+               ClipMode="DrawerClipMode.Always"
+               Elevation="0"
+               Anchor="Anchor.Right"
+               Class="drawer-glass"
+               Width="270px">
+        <div class="drawer-header">
+            <div class="drawer-logo-circle">
+                <MudIcon Icon="@Icons.Material.Filled.Warehouse" Style="color:white; font-size:28px;" />
+            </div>
+            <div>
+                <MudText Typo="Typo.subtitle1" Class="fw-bold" Style="line-height:1.2;">نظام إدارة</MudText>
+                <MudText Typo="Typo.caption" Color="Color.Secondary">المخازن والمستودعات</MudText>
+            </div>
+        </div>
+        <MudDivider Class="mb-2" />
+        <NavMenu />
+        <MudSpacer />
+        <div class="drawer-footer">
+            <MudIcon Icon="@Icons.Material.Filled.Circle" Size="Size.Small" Style="color:#10b981;" />
+            <MudText Typo="Typo.caption" Color="Color.Secondary">النظام يعمل بشكل طبيعي</MudText>
+        </div>
+    </MudDrawer>
+
+    <MudMainContent Class="main-content pt-16 px-4 pb-6">
+        <div class="content-wrapper">
+            @Body
+        </div>
+    </MudMainContent>
+
+</MudLayout>
+
+<style>
+    .app-bar-glass {
+        backdrop-filter: blur(20px) saturate(180%);
+        border-bottom: 1px solid var(--border-color, rgba(255,255,255,0.08)) !important;
+    }
+
+    .app-brand-text {
+        letter-spacing: 0.3px;
+    }
+
+    .drawer-glass {
+        border-left: 1px solid var(--border-color, rgba(255,255,255,0.08)) !important;
+    }
+
+    .drawer-header {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 20px 16px 16px;
+    }
+
+    .drawer-logo-circle {
+        width: 48px;
+        height: 48px;
+        border-radius: 14px;
+        background: linear-gradient(135deg, #6366f1, #8b5cf6);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        box-shadow: 0 4px 16px rgba(99, 102, 241, 0.4);
+    }
+
+    .drawer-footer {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 12px 16px;
+        border-top: 1px solid rgba(255,255,255,0.06);
+    }
+
+    .content-wrapper {
+        max-width: 100%;
+        animation: fadeInPage 0.3s ease;
+    }
+
+    @@keyframes fadeInPage {
+        from { opacity: 0; transform: translateY(8px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+
+    .stat-card {
+        border-radius: 16px !important;
+        transition: transform 0.2s ease, box-shadow 0.2s ease !important;
+        overflow: hidden;
+        position: relative;
+    }
+
+    .stat-card:hover {
+        transform: translateY(-4px);
+        box-shadow: 0 16px 40px rgba(0,0,0,0.2) !important;
+    }
+
+    .stat-card-icon {
+        width: 56px;
+        height: 56px;
+        border-radius: 14px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .page-header {
+        border-radius: 16px !important;
+        padding: 20px 24px !important;
+        margin-bottom: 20px;
+        position: relative;
+        overflow: hidden;
+    }
+
+    .page-header::before {
+        content: '';
+        position: absolute;
+        top: -40px;
+        left: -40px;
+        width: 160px;
+        height: 160px;
+        border-radius: 50%;
+        background: rgba(255,255,255,0.04);
+    }
+
+    .data-card {
+        border-radius: 16px !important;
+        overflow: hidden;
+    }
+
+    .mud-table-head .mud-table-cell {
+        font-weight: 600;
+        font-size: 0.85rem;
+        letter-spacing: 0.3px;
+    }
+
+    .action-btn-group {
+        display: flex;
+        gap: 4px;
+        justify-content: center;
+    }
+
+    .nav-section-header {
+        padding: 8px 16px 4px;
+        font-size: 0.7rem;
+        font-weight: 700;
+        letter-spacing: 1px;
+        text-transform: uppercase;
+        opacity: 0.5;
+    }
+</style>
+
+@code {
+    private bool _drawerOpen = true;
+    private bool _isDarkMode = true;
+    private MudTheme? _theme;
+
+    protected override void OnInitialized()
+    {
+        _theme = new MudTheme()
+        {
+            PaletteLight = new PaletteLight
+            {
+                Primary = "#6366f1",
+                PrimaryContrastText = "#ffffff",
+                Secondary = "#8b5cf6",
+                Success = "#10b981",
+                Warning = "#f59e0b",
+                Error = "#ef4444",
+                Info = "#3b82f6",
+                AppbarText = "#1e1e2e",
+                AppbarBackground = "rgba(248,248,255,0.85)",
+                DrawerBackground = "#f8f8ff",
+                DrawerText = "#1e1e2e",
+                Background = "#f0f0f8",
+                Surface = "#ffffff",
+                TextPrimary = "#1e1e2e",
+                TextSecondary = "#6b7280",
+            },
+            PaletteDark = new PaletteDark
+            {
+                Primary = "#818cf8",
+                PrimaryContrastText = "#ffffff",
+                Secondary = "#a78bfa",
+                Success = "#34d399",
+                Warning = "#fbbf24",
+                Error = "#f87171",
+                Info = "#60a5fa",
+                AppbarText = "#e2e8f0",
+                AppbarBackground = "rgba(19,19,31,0.85)",
+                DrawerBackground = "#16162a",
+                DrawerText = "#e2e8f0",
+                Background = "#0f0f1a",
+                Surface = "#1e1e2e",
+                TextPrimary = "#e2e8f0",
+                TextSecondary = "#94a3b8",
+                TableLines = "#ffffff0f",
+                TableStriped = "#ffffff05",
+                TableHover = "#ffffff08",
+            },
+            Typography = new Typography()
+            {
+                Default = new DefaultTypography() { FontFamily = new[] { "Cairo", "sans-serif" }, FontSize = "0.95rem", FontWeight = "400" },
+                H1 = new DefaultTypography() { FontFamily = new[] { "Cairo", "sans-serif" }, FontSize = "2.4rem", FontWeight = "700" },
+                H2 = new DefaultTypography() { FontFamily = new[] { "Cairo", "sans-serif" }, FontSize = "2rem", FontWeight = "700" },
+                H3 = new DefaultTypography() { FontFamily = new[] { "Cairo", "sans-serif" }, FontSize = "1.7rem", FontWeight = "600" },
+                H4 = new DefaultTypography() { FontFamily = new[] { "Cairo", "sans-serif" }, FontSize = "1.4rem", FontWeight = "600" },
+                H5 = new DefaultTypography() { FontFamily = new[] { "Cairo", "sans-serif" }, FontSize = "1.2rem", FontWeight = "600" },
+                H6 = new DefaultTypography() { FontFamily = new[] { "Cairo", "sans-serif" }, FontSize = "1.05rem", FontWeight = "600" },
+                Subtitle1 = new DefaultTypography() { FontFamily = new[] { "Cairo", "sans-serif" }, FontSize = "1rem", FontWeight = "500" },
+                Body1 = new DefaultTypography() { FontFamily = new[] { "Cairo", "sans-serif" }, FontSize = "0.95rem" },
+                Button = new DefaultTypography() { FontFamily = new[] { "Cairo", "sans-serif" }, FontSize = "0.9rem", FontWeight = "600" },
+                Caption = new DefaultTypography() { FontFamily = new[] { "Cairo", "sans-serif" }, FontSize = "0.78rem" },
+            },
+            LayoutProperties = new LayoutProperties()
+            {
+                DefaultBorderRadius = "10px",
+                DrawerWidthRight = "270px",
+            }
+        };
+    }
+
+    private void DrawerToggle() => _drawerOpen = !_drawerOpen;
+    private void DarkModeToggle() => _isDarkMode = !_isDarkMode;
+
+    private async Task Logout()
+    {
+        if (AuthStateProvider is CustomAuthStateProvider customAuth)
+            customAuth.NotifyUserLogout();
+        Navigation.NavigateTo("/login", true);
+    }
+
+    public string DarkLightModeButtonIcon => _isDarkMode
+        ? Icons.Material.Rounded.LightMode
+        : Icons.Material.Rounded.DarkMode;
+}
